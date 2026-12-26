@@ -1,5 +1,5 @@
 /** The list of places and what is made of them: shared by the full build (bake.ts) and by the commands for one model (cli.ts). */
-import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
 import { pack, type Part } from "./file";
@@ -46,6 +46,15 @@ export function build(id: string, it: Monument): Part {
   return { model, mask: it.mask, long: it.long, face: views[id]?.face ?? it.face };
 }
 
+/** The plain bytes of a file, or nothing if it is not there yet. */
+function unzipped(file: string) {
+  try {
+    return gunzipSync(readFileSync(file));
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+  }
+}
+
 /** Writes the file of a place, if it has a shape, and gives its row of the index. */
 export function save(id: string, place: Place, parts: Part[], it?: Monument, out = OUT) {
   if (!it && parts[0] && views[id]?.face !== undefined) parts[0].face = views[id].face;
@@ -54,7 +63,7 @@ export function save(id: string, place: Place, parts: Part[], it?: Monument, out
   if (triangles) {
     // Compression changes from one computer to another: the same shape keeps its file.
     const file = join(out, `${id}.bin`);
-    if (!existsSync(file) || !gunzipSync(readFileSync(file)).equals(gunzipSync(data))) writeFileSync(file, data);
+    if (!unzipped(file)?.equals(gunzipSync(data))) writeFileSync(file, data);
   }
   const reach = 2 * parts.slice(0, it ? 1 : undefined).flatMap((p) => p.mask.flat(2)).reduce((most, v) => Math.max(most, Math.abs(v)), 0);
   // Towers need room too: twice their height would leave them small, once would cut them.

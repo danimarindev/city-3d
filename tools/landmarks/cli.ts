@@ -1,5 +1,5 @@
 /** Commands to add and change the models made by hand. Run them from the root of the project: bun run landmark. */
-import { existsSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { areaQuery, onMap } from "../../src/lib/city-maker/area";
 import { writeList } from "./list";
@@ -47,7 +47,8 @@ if (command === "add") {
   console.log(`Added as ${key}. Start its model with bun run landmark new ${key}.`);
 } else if (command === "new") {
   const { lat, lon } = place(), file = join(MODELS, `${id}.ts`);
-  if (existsSync(file)) fail(`${file} already exists.`);
+  if (modelled().includes(id)) fail(`${file} already exists.`);
+  // "wx" never replaces a file.
   writeFileSync(file, `import { monument } from "../landmark";
 import { rect } from "../model";
 
@@ -61,7 +62,7 @@ export default monument({
     m.color("#a85f45").pyramid(0, 12, 0, 20, 20, 8);
   },
 });
-`);
+`, { flag: "wx" });
   console.log(`Edit ${file} and look at it with bun run landmark preview ${id}.`);
 } else if (command === "preview") {
   await model();
