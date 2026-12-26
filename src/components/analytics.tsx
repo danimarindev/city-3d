@@ -20,7 +20,7 @@ export function AnalyticsChoice() {
   );
 }
 
-export function Analytics() {
+export function Analytics({ nonce }: { nonce?: string }) {
   const consent = useConsent();
   useEffect(() => {
     if (consent !== "granted") return;
@@ -33,7 +33,7 @@ export function Analytics() {
   }, [consent]);
 
   if (!GTM_ID) return null;
-  if (consent === "granted") return <GoogleTagManager gtmId={GTM_ID} />;
+  if (consent === "granted") return <GoogleTagManager gtmId={GTM_ID} nonce={nonce} />;
   if (consent !== null) return null;
   return (
     <section className="consent" role="dialog" aria-label="Analytics cookies" aria-describedby="consent-copy">

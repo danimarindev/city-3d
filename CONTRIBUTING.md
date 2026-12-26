@@ -4,6 +4,7 @@ Bug reports, fixes and ideas are welcome. You can write in English or Spanish.
 
 ## Before you start
 
+- **Vulnerabilities:** report them in private, as the [security policy](SECURITY.md) explains.
 - **Bugs:** [open an issue](https://github.com/danimarindev/city-3d/issues) with the link to the place (it includes the area and style), what you expected, what you saw, and your browser and device. A screenshot helps.
 - **Small fixes:** open a pull request directly.
 - **New features, visual changes or new dependencies:** open an issue first, so we can agree on the approach before you spend time on it.
@@ -35,9 +36,12 @@ Two parts of the code have to stay in step:
 bun run lint
 bun test
 bun run build
+bun run smoke
 ```
 
-The build also checks types. GitHub Actions runs these three commands on every pull request, and they must pass before merging.
+The build also checks types, and `smoke` checks the security headers of the built app. GitHub Actions runs these four commands on every pull request, and they must pass before merging.
+
+Browsers block any outside service missing from `src/lib/security.ts`. Install scripts of dependencies are off, and versions published less than three days ago are ignored.
 
 Add a regression test when you fix a bug in the geometry, map decoding or links. Tests must run without a network connection, using the tiles in `public/projects/tiles`.
 

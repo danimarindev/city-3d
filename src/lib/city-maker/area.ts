@@ -66,11 +66,14 @@ export function project(centre: Place, place: Place): [number, number] {
   return [across * side, (y - cy) * side];
 }
 
+/** Anyone can write the name in a link. Without control characters or marks that turn the text around it. */
+const cleanName = (raw: string) => raw.slice(0, 60).replace(/[\p{Cc}\p{Cs}\u202a-\u202e\u2066-\u2069]/gu, "").trim();
+
 export function parseArea(params: URLSearchParams, place = readPlace(params)): Area {
   const size = Number(params.get("size"));
   const look = params.get("look") as LookId;
   return {
-    ...(place ? { name: (params.get("q") ?? "").trim().slice(0, 60) || NOWHERE, ...place } : EXAMPLES[0]),
+    ...(place ? { name: cleanName((params.get("q") ?? "").trim()) || NOWHERE, ...place } : EXAMPLES[0]),
     size: SIZES.find((s) => s === size) ?? (place ? USUAL : START.size),
     look: LOOKS.includes(look) ? look : START.look,
   };
