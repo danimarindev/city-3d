@@ -28,6 +28,21 @@ Run `bun test` for offline regression tests and `bun run lint` to check the code
 
 The app runs under `/city`. Forward both `/city` and `/city/*` to the Next.js server on port 3000. Preserve the path and query string, including for `/city/_next/*` and `/city/projects/*`. Use `/city` for health checks. Other paths on the same host can stay with the existing site.
 
+The footer links to `/privacidad` on the same host, outside this app. Serve your privacy policy there, or change the link in [`maker.tsx`](src/components/city-maker/maker.tsx).
+
+### Docker
+
+The [Dockerfile](Dockerfile) builds the app and serves it on port 3000, with a health check on `/city`.
+
+```sh
+docker build -t city-3d .
+docker run --rm -p 3000:3000 city-3d
+```
+
+To enable analytics, add `--build-arg NEXT_PUBLIC_GTM_ID=GTM-...` to the build.
+
+In Coolify, choose the Dockerfile build pack and port 3000. If the domain includes the path, as in `https://example.com/city`, set **Advanced > Proxy > Path prefixes** to **Keep paths as-is**. Coolify removes `/city` by default, and the app would answer 404.
+
 ### Security
 
 Every page has a Content Security Policy with a nonce of its own, so do not cache its HTML in a proxy or CDN. The allowed outside services are in [`src/lib/security.ts`](src/lib/security.ts). Set `Strict-Transport-Security` where TLS ends, since it covers the whole host.
