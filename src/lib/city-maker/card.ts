@@ -14,6 +14,7 @@ import { mesher, type MeshData } from "./mesh";
 import { INK, outlines } from "./outline";
 import { measureCity } from "./prepare";
 import { exposedRock, surfaceOf } from "./surface";
+import { creditOf } from "./credit";
 import { BANK as BANK_HEIGHT, elevationOf } from "./terrain";
 import { propsMesh } from "./props";
 import { LAMP_HEIGHT, openness, placeIn, REACH, shadeOf, SOFTBOX, TABLE, TABLE_SIDE, tableShadow } from "./shade";
@@ -640,7 +641,7 @@ export async function renderCard(city: CityData, area: Area): Promise<Buffer> {
       picture[i + 2] = blue / n;
     }
   }
-  const credit = await word("© OpenStreetMap contributors, Overture Maps Foundation" + (city.terrain ? ", Mapzen Terrain Tiles" : ""), 15), pen = bytes(look.ink);
+  const credit = await word(creditOf(city), 15), pen = bytes(look.ink);
   if (look.snow) snowfall(picture, camera, floor, near, credit.width);
   const left = width - 28 - credit.width, top = height - 24 - credit.height;
   for (let y = 0; y < credit.height; y++) {

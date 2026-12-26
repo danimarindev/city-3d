@@ -58,7 +58,7 @@ The app loads GTM after consent and remembers the choice on this origin. Visitor
 
 ## How it works
 
-Next.js, React and TypeScript power the app. MapLibre GL handles map selection. A worker decodes vector tiles with @mapbox/vector-tile and pbf, and Three.js renders the scene and exports GLB files. The browser downloads [Mapzen Terrain Tiles](https://github.com/tilezen/joerd/blob/master/docs/attribution.md) from AWS alongside the vector data. It smooths the joined elevation pixels and builds a grid of 96 segments per side on touch devices or 128 on desktop. Roads, paths and parks use the ground texture, so they follow the same triangles as the buildings and trees. If elevation is unavailable, the whole square falls back to flat ground.
+Next.js, React and TypeScript power the app. MapLibre GL handles map selection. A worker decodes vector tiles with @mapbox/vector-tile and pbf, and Three.js renders the scene and exports GLB files. The browser downloads elevation from [Mapterhorn](https://mapterhorn.com/attribution) alongside the vector data, or [Mapzen Terrain Tiles](https://github.com/tilezen/joerd/blob/master/docs/attribution.md) from AWS where Mapterhorn has no detailed survey. It smooths the joined elevation pixels and builds a grid of 96 segments per side on touch devices or 128 on desktop. Roads, paths and parks use the ground texture, so they follow the same triangles as the buildings and trees. If elevation is unavailable, the whole square falls back to flat ground.
 
 The interactive scene, saved PNG, GLB and link previews use the same terrain. A software renderer draws the previews on the server, with Sharp decoding the elevation tiles and encoding the JPEG. A preview drawn without elevation is cached for only a minute, so a later visit can pick up the terrain.
 
@@ -72,7 +72,7 @@ Bug reports and pull requests are welcome. Read the [contributing guide](CONTRIB
 
 ## Data and license
 
-Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) and [Overture Maps Foundation](https://docs.overturemaps.org/attribution/). Tiles use the [OpenMapTiles](https://openmaptiles.org/) schema and are served by [OpenFreeMap](https://openfreemap.org/). Missing building heights are estimated.
+Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) and [Overture Maps Foundation](https://docs.overturemaps.org/attribution/). Tiles use the [OpenMapTiles](https://openmaptiles.org/) schema and are served by [OpenFreeMap](https://openfreemap.org/). In much of the European Union and in Switzerland, heights missing from OpenStreetMap come from [EUBUCCO](https://source.coop/abry-tudelft/eubucco) v0.1, a collection of land registries under the [ODbL](https://opendatacommons.org/licenses/odbl/1-0/). The rest are estimated.
 
 The code is licensed under [MIT](LICENSE), and so are the landmarks modelled in code by this project, both their source in `tools/landmarks/models` and the files made from it. The map-derived landmark database is available under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Bundled fonts include their [SIL Open Font Licenses](fonts/).
 

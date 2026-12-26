@@ -6,6 +6,7 @@ import { boatsOf, type Boats } from "./boats";
 import { waterAt } from "./buildings";
 import { clip, slice } from "./clip";
 import { decksOf, type Decks } from "./decks";
+import { surveyor, type HeightTile } from "./heights";
 import { overlapsLandmark } from "./landmark-mask";
 import { covered, type ReadLandmark, type Solid } from "./landmarks";
 import { markingsOf, type Markings } from "./markings";
@@ -24,8 +25,8 @@ export type Block = { foundation?: Block; rings: Ring[]; base: number; top: numb
 export type Shape = { kind: string; rings: Pt[][]; sport?: string };
 /** `oneway`: 1 along the points, -1 against them. `level`: above the ground for bridges. */
 export type Line = { kind: string; pts: Pt[]; oneway: number; level: number };
-/** `pitch`: buildings lower than this have sloping roofs here. 0 where roofs are flat. */
-export type CityData = { terrain?: Terrain; size: number; pitch: number; blocks: Block[]; water: Ring[][]; ground: Shape[]; lines: Line[]; tallest: number; landmarks: Solid[]; marks: Markings; decks: Decks; boats: Boats; climate?: Climate };
+/** `surveyed`: some heights come from a land registry. `pitch`: buildings lower than this have sloping roofs here. 0 where roofs are flat. */
+export type CityData = { terrain?: Terrain; surveyed?: boolean; size: number; pitch: number; blocks: Block[]; water: Ring[][]; ground: Shape[]; lines: Line[]; tallest: number; landmarks: Solid[]; marks: Markings; decks: Decks; boats: Boats; climate?: Climate };
 
 function areaOf(pts: Pt[]) {
   let sum = 0;
@@ -189,8 +190,9 @@ type Seam = { line: string; forward: boolean; from: number; to: number; piece: n
 /**
  * Tiles cut buildings, and their features hold many buildings each, so ids cannot tell which
  * pieces go together: those that meet at a border do. They share one height and one colour.
+ * Returns whether `survey` knew the height of any.
  */
-function join(pieces: Piece[], seams: Seam[], size: number) {
+function join(pieces: Piece[], seams: Seam[], size: number, survey?: ReturnType<typeof surveyor>) {
   const leader = pieces.map((_, i) => i);
   const find = (i: number): number => (leader[i] === i ? i : (leader[i] = find(leader[i])));
   const lines = new Map<string, Seam[]>();
@@ -208,6 +210,22 @@ function join(pieces: Piece[], seams: Seam[], size: number) {
   }
   const areas = new Map<number, number>();
   pieces.forEach(({ area }, i) => areas.set(find(i), (areas.get(find(i)) ?? 0) + area));
+  let surveyed = false;
+  if (survey) {
+    const unknown = new Map<number, Piece[]>();
+    pieces.forEach((piece, i) => {
+      if (piece.guessed) unknown.set(find(i), [...(unknown.get(find(i)) ?? []), piece]);
+    });
+    for (const parts of unknown.values()) {
+      const height = survey(parts.map(({ block, area }) => ({ rings: block.rings.map((r) => r.pts), area })));
+      if (!height) continue;
+      surveyed = true;
+      for (const part of parts) {
+        part.block.top = height;
+        part.guessed = false;
+      }
+    }
+  }
   const around = neighbourhood(pieces, size);
   // Who has each corner: a building that shares none with another one stands alone.
   const corners = new Map<number, number>(), attached = new Set<number>();
@@ -234,6 +252,7 @@ function join(pieces: Piece[], seams: Seam[], size: number) {
     }
     block.shed = block.area > 1100 && block.top < 13 && block.rings.length === 1 && near.town < 0.7;
   });
+  return surveyed;
 }
 
 /** Finds the parts that carry others: their roofs have to stay clear. */
@@ -258,11 +277,12 @@ function stack(blocks: Block[]) {
   }
 }
 
-export async function loadCity(area: Area, signal: AbortSignal, read?: ReadLandmark, local?: ReadTile) {
-  return decodeCity(await downloadCity(area, signal, read, local), signal);
+export async function loadCity(area: Area, signal: AbortSignal, read?: ReadLandmark, local?: ReadTile, heights?: Promise<HeightTile[] | undefined>) {
+  const [map, known] = await Promise.all([downloadCity(area, signal, read, local), heights]);
+  return decodeCity({ ...map, heights: known }, signal);
 }
 
-export async function decodeCity({ lat, lon, size, cx, cy, metres, tiles, landmarks }: Download, signal?: AbortSignal): Promise<CityData> {
+export async function decodeCity({ lat, lon, size, cx, cy, metres, tiles, landmarks, heights }: Download, signal?: AbortSignal): Promise<CityData> {
   const half = size / 2;
   const pieces: Piece[] = [], seams: Seam[] = [];
   const sports: { sport: string; at: Pt }[] = [];
@@ -406,7 +426,13 @@ export async function decodeCity({ lat, lon, size, cx, cy, metres, tiles, landma
       else if (f.type === 2) strokes(f, `${p.class}`.replace("_construction", ""));
     });
   }
-  join(pieces, seams, size);
+  let survey: ReturnType<typeof surveyor> | undefined;
+  try {
+    if (heights?.length) survey = surveyor(heights, { cx, cy, metres, size });
+  } catch {
+    // A damaged tile of the registry: the city is drawn with estimates.
+  }
+  city.surveyed = join(pieces, seams, size, survey);
   city.climate = climateOf(lat, coast);
   nameSports(city.ground, sports, inside);
   const taken = covered(city.landmarks);
