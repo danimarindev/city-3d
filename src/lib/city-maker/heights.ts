@@ -10,7 +10,7 @@ import type { Pt } from "./tiles";
  * EUBUCCO: the buildings of the land registries of the European Union and Switzerland, with their heights.
  * One file of 30 GB in the PMTiles format, of which only the few pieces of a place are read.
  */
-const REGISTRY = "https://s3.us-west-2.amazonaws.com/us-west-2.opendata.source.coop/abry-tudelft/eubucco/pmtiles/all_countries.pmtiles";
+export const REGISTRY = "https://s3.us-west-2.amazonaws.com/us-west-2.opendata.source.coop/abry-tudelft/eubucco/pmtiles/all_countries.pmtiles";
 /** The same grid as the tiles of the map. */
 const ZOOM = 14;
 /** A city can do without these heights: it does not wait longer than this for them. */
@@ -28,9 +28,12 @@ function open() {
   return archive;
 }
 
+/** Europe, roughly: nothing is asked for elsewhere. */
+export const hasRegistry = ({ lat, lon }: Pick<Area, "lat" | "lon">) => lat > 27 && lat < 71 && lon > -32 && lon < 35;
+
 /** The registries around a place: none outside Europe, and undefined when they could not be read. */
 export async function fetchHeights({ lat, lon, size }: Area, signal: AbortSignal): Promise<HeightTile[] | undefined> {
-  if (lat < 27 || lat > 71 || lon < -32 || lon > 35) return [];
+  if (!hasRegistry({ lat, lon })) return [];
   const n = 2 ** ZOOM, [cx, cy] = mercator({ lat, lon }).map((v) => v * n), reach = (size / 2 / worldSide(lat)) * n;
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
@@ -40,10 +43,11 @@ export async function fetchHeights({ lat, lon, size }: Area, signal: AbortSignal
         jobs.push(file.getZxy(ZOOM, x, y, signal).then((tile) => (tile ? [{ x, y, bytes: new Uint8Array(tile.data) }] : [])));
       }
     }
-    const late = new Promise<never>((_, reject) => {
-      timer = setTimeout(() => reject(new Error("The heights took too long")), PATIENCE);
+    // What arrives late still serves the next city.
+    const late = new Promise<undefined>((resolve) => {
+      timer = setTimeout(() => resolve(undefined), PATIENCE);
     });
-    return (await Promise.race([Promise.all(jobs), late])).flat();
+    return (await Promise.race([Promise.all(jobs), late]))?.flat();
   } catch {
     // A failure would stay in the index that the file keeps.
     archive = undefined;

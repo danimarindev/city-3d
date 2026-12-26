@@ -11,6 +11,7 @@ import {
 } from "@/lib/city-maker/area";
 import { terrainTiles } from "@/lib/city-maker/elevation";
 import { nameAt } from "@/lib/city-maker/geocode";
+import { hasRegistry, REGISTRY } from "@/lib/city-maker/heights";
 import { LOOK } from "@/lib/city-maker/looks";
 import type { DrawnBase } from "@/lib/city-maker/view";
 import { modelFor } from "@/lib/city-maker/model";
@@ -102,6 +103,7 @@ export function CityMaker({ initial, base }: { initial: Area; base: DrawnBase })
   const { cinema, button: cinemaButton, enter } = useCinema(canvas, usable && !picking && !picture && !credits && !busy);
   for (const { url } of terrainTiles(initial).tiles) preload(url, { as: "fetch", crossOrigin: "anonymous" });
   preload(MONUMENTS, { as: "fetch", crossOrigin: "anonymous" });
+  if (hasRegistry(initial)) preconnect(new URL(REGISTRY).origin, { crossOrigin: "anonymous" });
   if (!hasTiles(area)) {
     preconnect("https://tiles.openfreemap.org", { crossOrigin: "anonymous" });
     preload(SOURCE, { as: "fetch", crossOrigin: "anonymous" });
