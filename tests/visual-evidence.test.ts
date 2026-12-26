@@ -15,6 +15,7 @@ test("the PR needs two distinct uploaded images in the same comparison row", () 
 
 test("nonvisual changes need a visible explanation", () => {
   assert.equal(hasVisualEvidence("<!-- No visual change — internal only -->"), false);
+  assert.equal(hasVisualEvidence("<!--\nNo visual change — internal only"), false);
   assert.equal(hasVisualEvidence("No visual change"), false);
   assert.equal(hasVisualEvidence("Sin cambios visuales — solo cambia la caché."), true);
   assert.equal(hasVisualEvidence("No visual change — only changes the cache expiry."), true);

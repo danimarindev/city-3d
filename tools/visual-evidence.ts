@@ -6,8 +6,14 @@ function screenshot(cell: string) {
     ?? cell.match(/<img\b[^>]*\bsrc=["'](https:\/\/[^"']+)/i)?.[1];
 }
 
+// A comment that is never closed hides the rest of the body on GitHub too.
+function withoutComments(body: string) {
+  const [start, ...rest] = body.split("<!--");
+  return start + rest.map((part) => part.split("-->").slice(1).join("-->")).join("");
+}
+
 export function hasVisualEvidence(body: string) {
-  const lines = body.replace(/<!--[\s\S]*?-->/g, "").split(/\r?\n/);
+  const lines = withoutComments(body).split(/\r?\n/);
   if (lines.some((line) => /^(?:No visual change|Sin cambios visuales)\b[ .:–—-]+\p{L}/iu.test(line.trim()))) return true;
   return lines.some((line) => {
     const cells = line.trim().split("|");
