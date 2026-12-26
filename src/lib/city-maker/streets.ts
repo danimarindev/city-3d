@@ -8,6 +8,8 @@ export const CAR = { length: 4.4, width: 1.8, scale: 1.6 };
 /** Seconds between two positions of a trip, and until the whole timetable starts again. */
 export const STEP = 0.25;
 export const LOOP = 180;
+/** The most metres per second that a car drives. */
+const TOP = 11;
 
 const DRIVABLE = new Set(["motorway", "trunk", "primary", "secondary", "tertiary", "minor"]);
 /** Ends closer than this, in metres, are the same junction. */
@@ -37,7 +39,10 @@ const distance = (a: Pt, b: Pt) => Math.hypot(b[0] - a[0], b[1] - a[1]);
 const between = (a: Pt, b: Pt, t: number): Pt => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
 const heading = (a: Pt, b: Pt) => Math.atan2(b[1] - a[1], b[0] - a[0]);
 /** How much a turn from one heading to another bends, whichever the side. */
-const bend = (from: number, to: number) => Math.abs(Math.atan2(Math.sin(to - from), Math.cos(to - from)));
+const bend = (from: number, to: number) => {
+  const turn = Math.abs(to - from);
+  return turn > Math.PI ? Math.PI * 2 - turn : turn;
+};
 
 function put<K, V>(map: Map<K, V[]>, key: K, ...values: V[]) {
   const list = map.get(key);
@@ -179,87 +184,106 @@ function wander({ edges, out, rim }: Streets, first: Way, left: boolean, random:
   }
 }
 
+/** Points as two rows of numbers: a drive has thousands of them, and an array for each would cost more than the sums. */
+type Track = { x: Float64Array; z: Float64Array };
+
 /** A point every metre, with the corners rounded. */
-function rounded(path: Pt[]) {
-  const line: Pt[] = [];
-  for (let i = 1; i < path.length; i++) {
-    const length = distance(path[i - 1], path[i]);
-    if (length < 0.05) continue;
-    const parts = Math.max(1, Math.round(length));
-    for (let j = 0; j < parts; j++) line.push(between(path[i - 1], path[i], j / parts));
-  }
-  for (let pass = 0; pass < 12; pass++) {
-    let [bx, by] = line[0];
-    for (let i = 1; i < line.length - 1; i++) {
-      const p = line[i], next = line[i + 1];
-      const x = (bx + p[0] * 2 + next[0]) / 4, y = (by + p[1] * 2 + next[1]) / 4;
-      [bx, by] = p;
-      p[0] = x;
-      p[1] = y;
+function rounded(path: Pt[]): Track {
+  const parts = path.map((p, i) => {
+    const length = i ? distance(path[i - 1], p) : 0;
+    return length < 0.05 ? 0 : Math.max(1, Math.round(length));
+  });
+  const count = parts.reduce((sum, n) => sum + n, 0), x = new Float64Array(count), z = new Float64Array(count);
+  for (let i = 1, at = 0; i < path.length; i++) {
+    const [ax, az] = path[i - 1], [bx, bz] = path[i];
+    for (let j = 0; j < parts[i]; j++, at++) {
+      const t = j / parts[i];
+      x[at] = ax + (bx - ax) * t;
+      z[at] = az + (bz - az) * t;
     }
   }
-  return line;
+  for (let pass = 0; pass < 12; pass++) {
+    let bx = x[0], bz = z[0];
+    for (let i = 1; i < count - 1; i++) {
+      const px = x[i], pz = z[i];
+      x[i] = (bx + px * 2 + x[i + 1]) * 0.25;
+      z[i] = (bz + pz * 2 + z[i + 1]) * 0.25;
+      bx = px;
+      bz = pz;
+    }
+  }
+  return { x, z };
 }
 
-/** Drives along a line, slowing down for the corners: the position at every STEP. */
-function drive(line: Pt[]) {
-  const last = line.length - 1;
+/** Drives along a line, slowing down for the corners: the position at every STEP, or nothing if it takes more than `most`. */
+function drive({ x: lx, z: lz }: Track, most: number) {
+  const last = lx.length - 1, speed = new Float64Array(last + 1);
+  // The way from each point to the one 4 m ahead. The way into a point is that of the one 4 m behind.
+  const ahead = new Float64Array(last + 1);
+  const toward = (i: number, j: number) => Math.atan2(lz[j] - lz[i], lx[j] - lx[i]);
+  for (let i = 0; i <= last; i++) ahead[i] = toward(i, Math.min(last, i + 4));
   // Metres per second at each point, then what the brakes and the engine allow.
-  const speed = line.map((p, i) => {
-    const turn = bend(heading(line[Math.max(0, i - 4)], p), heading(p, line[Math.min(last, i + 4)]));
-    return i === 0 || i === last ? 11 : Math.max(3.5, 11 - turn * 9);
-  });
+  for (let i = 0; i <= last; i++) {
+    speed[i] = i === 0 || i === last ? TOP : Math.max(3.5, TOP - bend(i < 4 ? toward(0, i) : ahead[i - 4], ahead[i]) * 9);
+  }
   for (let i = 1; i <= last; i++) speed[i] = Math.min(speed[i], Math.sqrt(speed[i - 1] ** 2 + 4));
   for (let i = last - 1; i >= 0; i--) speed[i] = Math.min(speed[i], Math.sqrt(speed[i + 1] ** 2 + 5));
 
-  const x: number[] = [], z: number[] = [];
-  let time = 0;
+  const x = new Float32Array(most), z = new Float32Array(most);
+  let time = 0, count = 0;
   for (let i = 1; i <= last; i++) {
-    const takes = distance(line[i - 1], line[i]) / speed[i];
-    while (x.length * STEP < time + takes) {
-      const p = between(line[i - 1], line[i], (x.length * STEP - time) / takes);
-      x.push(p[0]);
-      z.push(p[1]);
+    const dx = lx[i] - lx[i - 1], dz = lz[i] - lz[i - 1], takes = Math.sqrt(dx * dx + dz * dz) / speed[i];
+    for (; count * STEP < time + takes; count++) {
+      if (count === most) return;
+      const t = (count * STEP - time) / takes;
+      x[count] = lx[i - 1] + (lx[i] - lx[i - 1]) * t;
+      z[count] = lz[i - 1] + (lz[i] - lz[i - 1]) * t;
     }
     time += takes;
   }
-  return { x: Float32Array.from(x), z: Float32Array.from(z) };
+  return { x: x.slice(0, count), z: z.slice(0, count) };
 }
 
-/** Remembers which spots are taken at each half step of the loop. A car is four discs in a row that cover its corners. */
+/**
+ * Remembers the trips that are booked. A car is four discs in a row that cover its corners.
+ * No car goes faster than TOP: two that are far apart cannot meet for a while, and the time until then needs no look.
+ */
 function timetable(steps: number) {
-  const length = CAR.length * CAR.scale, width = CAR.width * CAR.scale;
+  const length = CAR.length * CAR.scale, width = CAR.width * CAR.scale, halves = steps * 2;
   const discs = [-3, -1, 1, 3].map((eighths) => (eighths * length) / 8);
   const clearance = 2 * Math.hypot(length / 8, width / 2) + 0.3;
-  const taken = new Map<number, number[]>();
-  const cell = (v: number) => Math.floor(v / clearance) + 512;
-  const key = (half: number, col: number, row: number) => (half * 1024 + col) * 1024 + row;
-  const free = (half: number, x: number, z: number) => {
-    const col = cell(x), row = cell(z);
-    for (let i = col - 1; i <= col + 1; i++) {
-      for (let j = row - 1; j <= row + 1; j++) {
-        const others = taken.get(key(half, i, j));
-        if (!others) continue;
-        for (let k = 0; k < others.length; k += 2) {
-          if (Math.hypot(others[k] - x, others[k + 1] - z) < clearance) return false;
-        }
-      }
-    }
-    return true;
+  /** Cars whose middles are further apart than this cannot touch. */
+  const reach = clearance + (length * 6) / 8 + 0.01;
+  /** The most that two cars can approach in half a step, with a hair for the rounding of their positions. */
+  const nearer = TOP * STEP + 0.01;
+  const booked: (Pick<Trip, "x" | "z"> & { first: number; count: number })[] = [];
+
+  /** Half steps too: at a crossing, two cars could touch between one step and the next. */
+  const half = (row: Float32Array, i: number) => (i & 1 ? (row[i >> 1] + row[(i >> 1) + 1]) / 2 : row[i >> 1]);
+  const touch = (a: Pick<Trip, "x" | "z">, i: number, b: Pick<Trip, "x" | "z">, k: number) => {
+    const car = pose(a, i / 2), other = pose(b, k / 2);
+    return discs.some((d) => {
+      const x = car.x + car.dx * d, z = car.z + car.dz * d;
+      return discs.some((e) => Math.hypot(other.x + other.dx * e - x, other.z + other.dz * e - z) < clearance);
+    });
   };
   /** Books the trip if no other car is in its way. */
   return (route: Pick<Trip, "x" | "z">, start: number) => {
-    const spots: [key: number, x: number, z: number][] = [];
-    // Half steps too: at a crossing, two cars could touch between one step and the next.
-    for (let i = 0; i < route.x.length * 2 - 1; i++) {
-      const car = pose(route, i / 2), half = (start * 2 + i) % (steps * 2);
-      for (const d of discs) {
-        const x = car.x + car.dx * d, z = car.z + car.dz * d;
-        if (!free(half, x, z)) return false;
-        spots.push([key(half, cell(x), cell(z)), x, z]);
+    const { x, z } = route, count = x.length * 2 - 1, first = start * 2;
+    for (const other of booked) {
+      for (let i = 0; i < count; ) {
+        const k = (first + i - other.first + halves) % halves;
+        if (k >= other.count) {
+          // The other car is not out. It comes back when its loop starts again.
+          i += halves - k;
+          continue;
+        }
+        const dx = half(x, i) - half(other.x, k), dz = half(z, i) - half(other.z, k), apart = Math.sqrt(dx * dx + dz * dz);
+        if (apart <= reach && touch(route, i, other, k)) return false;
+        i += Math.min(other.count - k, Math.max(1, Math.floor((apart - reach) / nearer)));
       }
     }
-    for (const [spot, x, z] of spots) put(taken, spot, x, z);
+    booked.push({ x, z, first, count });
     return true;
   };
 }
@@ -289,8 +313,8 @@ export function* schedule(streets: Streets, want: number, left: boolean): Genera
     yield;
     const path = wander(streets, entries[Math.floor(random() * entries.length)], left, random);
     if (!path) continue;
-    const route = drive(rounded(path));
-    if (route.x.length > steps || route.x.length < 8) continue;
+    const route = drive(rounded(path), steps);
+    if (!route || route.x.length < 8) continue;
     for (let again = 0; again < 6; again++) {
       const start = Math.floor(random() * steps);
       yield;
