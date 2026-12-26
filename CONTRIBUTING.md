@@ -58,6 +58,12 @@ Every change reaches `main` through a pull request and is **squash merged**, so 
 
 You can use AI tools, but you should understand the code you submit, have tested it and be able to answer questions about it.
 
+## Releases
+
+Each version is a [GitHub release](https://github.com/danimarindev/city-3d/releases), and its notes list the titles of the pull requests merged since the last one. That's why a title should make sense to someone reading the list. Pull requests labeled `bug` appear under Fixes, and dependency updates under Dependencies.
+
+Versions follow [semantic versioning](https://semver.org/) as it applies to a web app. The patch number goes up for fixes only, as in 1.0.1. The minor number goes up for anything new that visitors can see or use, as in 1.1.0. The major number goes up when old shared links or exported files stop working. The live demo always runs the latest `main`, which can be ahead of the last release.
+
 ## License
 
 By contributing, you agree that your code is released under the [MIT License](LICENSE). Changes to the landmark database are released under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Only submit code, data and images that you have the right to share under those terms.
