@@ -1,4 +1,4 @@
-<!-- Written by scripts/list-landmarks.ts. Do not edit by hand. -->
+<!-- Written by bun run landmark list. Do not edit by hand. -->
 
 # Landmarks
 
@@ -10,9 +10,11 @@ City 3D knows 1041 landmarks. They get their shape in one of three ways:
 | [Built from map data](#built-from-map-data) | 781 |
 | [Search only](#search-only) | 211 |
 
+To add or improve one, follow the [landmark guide](tools/landmarks/README.md).
+
 ## Modelled by us
 
-Some of the most famous landmarks. We wrote code that builds each shape, with the help of Claude. None of them is a downloaded 3D model.
+Some of the most famous landmarks. The code in [`tools/landmarks/models`](tools/landmarks/models) builds each shape, and we wrote it with the help of Claude. None of them is a downloaded 3D model.
 
 | Landmark | Spanish name | Place (in Spanish) | ID |
 | --- | --- | --- | --- |

@@ -63,7 +63,7 @@ The interactive scene, saved PNG, GLB and link previews use the same terrain. A 
 
 ### Landmarks
 
-Some of the most famous landmarks, such as the Eiffel Tower, the Colosseum and the Sydney Opera House, are modelled in code by this project. The other landmark models are built from OpenStreetMap data. [LANDMARKS.md](LANDMARKS.md) lists them all and says which is which.
+Some of the most famous landmarks, such as the Eiffel Tower, the Colosseum and the Sydney Opera House, are modelled in code by this project. The other landmark models are built from OpenStreetMap data. [LANDMARKS.md](LANDMARKS.md) lists them all and says which is which. To add one or improve it, follow the [landmark guide](tools/landmarks/README.md).
 
 ## Contributing
 
@@ -73,6 +73,6 @@ Bug reports and pull requests are welcome. Read the [contributing guide](CONTRIB
 
 Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) and [Overture Maps Foundation](https://docs.overturemaps.org/attribution/). Tiles use the [OpenMapTiles](https://openmaptiles.org/) schema and are served by [OpenFreeMap](https://openfreemap.org/). Missing building heights are estimated.
 
-The code is licensed under [MIT](LICENSE). The map-derived landmark database is available under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Bundled fonts include their [SIL Open Font Licenses](fonts/).
+The code is licensed under [MIT](LICENSE), and so are the landmarks modelled in code by this project, both their source in `tools/landmarks/models` and the files made from it. The map-derived landmark database is available under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Bundled fonts include their [SIL Open Font Licenses](fonts/).
 
 By [Dani Marín](https://danimarin.dev) · [@danimarin_04](https://x.com/danimarin_04)

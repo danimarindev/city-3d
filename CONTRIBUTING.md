@@ -9,7 +9,7 @@ Bug reports, fixes and ideas are welcome. You can write in English or Spanish.
 - **Small fixes:** open a pull request directly.
 - **New features, visual changes or new dependencies:** open an issue first, so we can agree on the approach before you spend time on it.
 - **Wrong or missing map data:** if a building or street is wrong in [OpenStreetMap](https://www.openstreetmap.org/), fix it there. Map tiles take some time to pick up the change.
-- **Landmarks:** the `.bin` models in `public/projects/landmarks` are prebuilt and the tool that generates them isn't in this repository. Open an issue instead of editing them. [LANDMARKS.md](LANDMARKS.md) says where each one comes from. It is written by `bun scripts/list-landmarks.ts`, so don't edit it by hand.
+- **Landmarks:** you can model a new one or improve one of ours. Follow the [landmark guide](tools/landmarks/README.md), and don't edit the `.bin` files or [LANDMARKS.md](LANDMARKS.md) by hand: the commands write them.
 
 ## Set up
 
@@ -23,7 +23,7 @@ Fork the repository, clone your fork and follow [Run locally](README.md#run-loca
 | `src/components/city-maker` | Interface: map picker, search, sharing and exports |
 | `src/lib/city-maker` | Map decoding, geometry, 3D scene and link previews |
 | `public/projects` | Landmark models, bundled map tiles and images |
-| `scripts` | Generator of the landmark list |
+| `tools/landmarks` | Landmark models and the tools that build them |
 | `tests` | Offline regression tests |
 
 Two parts of the code have to stay in step:
@@ -67,4 +67,4 @@ Versions follow [semantic versioning](https://semver.org/) as it applies to a we
 
 ## License
 
-By contributing, you agree that your code is released under the [MIT License](LICENSE). Changes to the landmark database are released under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Only submit code, data and images that you have the right to share under those terms.
+By contributing, you agree that your code is released under the [MIT License](LICENSE). That includes landmark models written in code. Changes to the map-derived landmark database are released under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Only submit code, data and images that you have the right to share under those terms.

@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "test": "bun test",
-    "smoke": "bun tests/smoke.ts"
+    "smoke": "bun tests/smoke.ts",
+    "landmark": "bun tools/landmarks/cli.ts"
   },
   "dependencies": {
     "@mapbox/vector-tile": "^3.0.0",

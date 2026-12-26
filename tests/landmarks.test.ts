@@ -1,10 +1,13 @@
 import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
 import { test } from "node:test";
+import { gunzipSync } from "node:zlib";
 import { onMap, SIZES } from "../src/lib/city-maker/area";
-import { landmarkList, MODELLED } from "../scripts/list-landmarks";
 import { landmarkFile } from "../src/lib/city-maker/landmark-files";
 import { GLASS, readIndex, unpack } from "../src/lib/city-maker/landmarks";
+import { pack } from "../tools/landmarks/file";
+import { landmarkList } from "../tools/landmarks/list";
+import { build, loadModel, modelled, readPlaces } from "../tools/landmarks/places";
 
 // Nobody can review these binary files in a pull request, so everything that the app trusts is checked here.
 const index = await readIndex(landmarkFile, new AbortController().signal);
@@ -27,10 +30,24 @@ test("the folder holds the models of the index and nothing else", async () => {
   assert.deepEqual((await readdir("public/projects/landmarks")).sort(), expected.sort());
 });
 
-test("LANDMARKS.md is up to date: run bun scripts/list-landmarks.ts", async () => {
-  const drawn = new Set(index.filter((l) => l.drawn).map(({ id }) => id));
-  assert.deepEqual([...MODELLED].filter((id) => !drawn.has(id)), []);
+test("LANDMARKS.md is up to date: run bun run landmark list", async () => {
   assert.equal(await readFile("LANDMARKS.md", "utf8"), landmarkList(index));
+});
+
+test("the list of places and the index hold the same landmarks", () => {
+  const places = [...readPlaces()].map(([id, { en, name, city }]) => [id, en, name, city]);
+  assert.deepEqual(index.map(({ id, name, spanish, city }) => [id, name, spanish, city]), places);
+});
+
+test("the files of our models match their code: run bun run landmark bake <id>", async () => {
+  for (const id of modelled()) {
+    const it = await loadModel(id), row = index.find((l) => l.id === id);
+    assert.ok(row?.drawn, `${id} is not in the index`);
+    assert.deepEqual([row.lat, row.lon], [+it.lat.toFixed(5), +it.lon.toFixed(5)], id);
+    if (it.size) assert.equal(row.size, it.size, id);
+    const { data } = pack([build(id, it)]);
+    assert.ok(gunzipSync(data).equals(await landmarkFile(`${id}.bin`)), `${id}.bin is not what its model makes`);
+  }
 });
 
 test("every model has the declared numbers, valid colours and triangles inside its points", async () => {
