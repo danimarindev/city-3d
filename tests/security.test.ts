@@ -21,7 +21,9 @@ test("the policy never allows a whole scheme, and Google only with analytics", (
     for (const value of values) assert.ok(!["*", "https:", "http:"].includes(value), `${name} ${value}`);
   }
   assert.ok(!contentSecurityPolicy("abc").includes("google"));
-  assert.ok(contentSecurityPolicy("abc", { analytics: true }).includes("https://www.googletagmanager.com"));
+  assert.deepEqual(read(contentSecurityPolicy("abc", { analytics: true })).get("img-src")?.slice(-3), [
+    "https://www.googletagmanager.com", "https://*.google-analytics.com", "https://*.analytics.google.com",
+  ]);
   assert.ok(!contentSecurityPolicy("abc").includes("unsafe-eval"));
 });
 
