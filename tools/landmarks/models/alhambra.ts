@@ -1,6 +1,7 @@
 import { monument, type Monument } from "../landmark";
 import { rect, type Model, type P2 } from "../model";
-import { block, box, inset, middle, near, on, sides, square } from "../plan";
+import * as plain from "../plan";
+import { block, box, door, inset, middle, near, on, rampart, sides, square, windows } from "../plan";
 /** Outlines from OpenStreetMap, © its contributors and under the ODbL, in metres from the origin below. */
 import plan from "../outlines/alhambra.json";
 
@@ -8,33 +9,8 @@ const CLAY = "#c78f6a", EARTH = "#b67d5b", BRICK = "#a9694c", PLASTER = "#ead9bd
 const STONE = "#d3bc94", RUSTIC = "#bda279", MARBLE = "#eeeae0", FLOOR = "#dfd2bb", POOL = "#6f9fa6", HEDGE = "#5f8a4c", GLASS = "glass";
 const ring = (name: Exclude<keyof typeof plan, "carlos" | "parador">) => plan[name] as P2[];
 
-/** Tiled roof of four slopes over a building that is nearly a rectangle. */
-function hip(m: Model, r: P2[], y: number, pitch = 0.27) {
-  const b = box(r), turned = b.d > b.w, w = Math.max(b.w, b.d) + 0.8, d = Math.min(b.w, b.d) + 0.8;
-  m.color(TILE).at(b.x, y, b.z, () => m.gable(0, 0, 0, w, d, d * pitch, d / 2 - 0.01), b.turn + (turned ? Math.PI / 2 : 0));
-}
-/** The same for any outline: slopes along the walls and a flat top. */
-function eaves(m: Model, r: P2[], y: number, wide = 1.6) {
-  const out = inset(r, -0.4), top = inset(r, wide);
-  m.color(TILE).loft([{ ring: out, y }, { ring: top, y: y + wide * 0.5 }]);
-}
-/** A flat arch or door on a wall: see `on`. */
-function door(m: Model, x: number, w: number, h: number, color = DARK, y = 0) {
-  const r = w / 2, spring = h - r;
-  m.color(color).quad([x - r, y, 0.06], [x + r, y, 0.06], [x + r, y + spring, 0.06], [x - r, y + spring, 0.06]);
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * Math.PI, b = ((i + 1) / 6) * Math.PI;
-    m.tri([x, y + spring, 0.06], [x + Math.cos(a) * r, y + spring + Math.sin(a) * r, 0.06], [x + Math.cos(b) * r, y + spring + Math.sin(b) * r, 0.06]);
-  }
-}
-/** A row of small windows on every long wall. */
-function windows(m: Model, r: P2[], y: number, every = 4, w = 0.8, h = 1.4) {
-  for (const side of sides(r)) on(m, side, y, (l) => {
-    const n = l < 3.5 ? 0 : Math.max(1, Math.floor(l / every));
-    m.color(GLASS);
-    for (let i = 0; i < n; i++) { const x = ((i + 0.5) / n - 0.5) * l; m.quad([x - w / 2, 0, 0.05], [x + w / 2, 0, 0.05], [x + w / 2, h, 0.05], [x - w / 2, h, 0.05]); }
-  });
-}
+const hip = (m: Model, r: P2[], y: number, pitch?: number) => plain.hip(m.color(TILE), r, y, pitch);
+const eaves = (m: Model, r: P2[], y: number) => plain.eaves(m.color(TILE), r, y);
 function house(m: Model, r: P2[], h: number, { wall = PLASTER, roof = hip, lit = true }: { wall?: string; roof?: typeof hip | typeof eaves; lit?: boolean } = {}) {
   // On a slope only the points on the ground go down, so this low band becomes the wall that holds the building.
   m.color(CLAY).loft([{ ring: r, y: 0 }, { ring: r, y: 0.6 }], { top: false });
@@ -275,27 +251,11 @@ const TOWERS: [name: Parameters<typeof ring>[0], height: number, wall?: string][
 /** What the walls run into. */
 const SOLID = [...TOWERS.map(([name]) => name), "justicia", "nasrid", "partal", "damas", "machucaGallery", "machuca"] as const;
 
-/** Walls follow the ground: short pieces, each a little into it. */
-function rampart(m: Model, r: P2[], h: number, wall: string, skip: (p: P2) => boolean, merlons = false) {
-  for (const [a, b] of sides(r)) {
-    const n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 8));
-    for (let i = 0; i < n; i++) {
-      const at = (t: number): P2 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
-      if (skip(at((i + 0.5) / n))) continue;
-      on(m, [at(i / n), at((i + 1) / n)], 0, (l) => {
-        block(m.color(wall), 0, -3, -0.9, l + 0.3, h + 3, 1.8);
-        if (!merlons) return;
-        const k = Math.max(1, Math.round(l / 3.4));
-        for (let j = 0; j < k; j++) block(m, ((j + 0.5) / k - 0.5) * l, h, -0.35, 1.4, 1.1, 0.7);
-      });
-    }
-  }
-}
 function walls(m: Model) {
   const outer = ring("wall"), fort = ring("alcazaba"), taken = SOLID.map(ring);
   const blocked = (p: P2) => taken.some((r) => near(p, r, 0.8));
-  rampart(m, outer, 7, CLAY, blocked);
-  rampart(m, fort, 9, EARTH, (p) => blocked(p) || (sides(outer).some((s) => near(p, s, 0.8))), true);
+  rampart(m.color(CLAY), sides(outer), 7, { skip: blocked });
+  rampart(m.color(EARTH), sides(fort), 9, { skip: (p) => blocked(p) || sides(outer).some((s) => near(p, s, 0.8)), merlons: 3.4 });
   // What is left of the houses of the guards, in the middle of the fortress.
   const yard = inset(ring("plaza"), 2.5), size = 6;
   for (let i = 0; i < 14; i++) for (let k = 0; k < 9; k++) {

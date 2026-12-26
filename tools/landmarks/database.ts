@@ -2,7 +2,8 @@
 import { gunzipSync } from "node:zlib";
 import { cells, type Db } from "../../src/lib/city-maker/catalogue";
 import { plain, wordsOf } from "../../src/lib/city-maker/landmark-search";
-import { UNIT, unpack, type Row } from "../../src/lib/city-maker/landmarks";
+import { project } from "../../src/lib/city-maker/area";
+import { covered, UNIT, unpack, type Row } from "../../src/lib/city-maker/landmarks";
 
 /** How far a model goes from its place, in metres. */
 export function reachOf(data: Uint8Array) {
@@ -11,6 +12,20 @@ export function reachOf(data: Uint8Array) {
     for (let i = 0; i < points.length; i += 3) reach = Math.max(reach, Math.abs(points[i]), Math.abs(points[i + 2]));
   }
   return Math.ceil(reach * UNIT);
+}
+
+type Spot = { lat: number; lon: number };
+/** Tells whether a spot is under one of these models. A model found there would be a second one of the same building. */
+export function shelter(models: { row: Row; data: Uint8Array }[]) {
+  const list = models.map(({ row: [, , , , lat, lon], data }) => {
+    const pieces = unpack(new Uint8Array(gunzipSync(data)));
+    return { at: { lat, lon }, reach: reachOf(data), under: covered(pieces.map((p) => ({ ...p, points: new Float32Array(), trees: [] }))) };
+  });
+  return (spot: Spot) => list.some(({ at, reach, under }) => {
+    if (Math.abs(at.lat - spot.lat) > 0.05) return false;
+    const [x, z] = project(at, spot);
+    return Math.max(Math.abs(x), Math.abs(z)) <= reach && under(x, z);
+  });
 }
 
 /** Add the places from the best known to the least: searches keep the first ones. */

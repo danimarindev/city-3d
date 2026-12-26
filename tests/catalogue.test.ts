@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 import { test } from "node:test";
 import { catalogue, type Db } from "../src/lib/city-maker/catalogue";
 import type { Row } from "../src/lib/city-maker/landmarks";
-import { reachOf, writer } from "../tools/landmarks/database";
+import { reachOf, shelter, writer } from "../tools/landmarks/database";
 
 // The server uses the SQLite of Node.js, which Bun does not have yet. Its own has the same methods.
 const { Database } = createRequire(import.meta.url)("bun:sqlite") as { Database: new (file: string) => Db };
@@ -55,4 +55,12 @@ test("answers have a limit in a crowded place", () => {
   assert.ok(search("tower").length <= 4);
   assert.equal(search("tower 399")[0][0], "tower-399");
   assert.equal(search("paris").length, 24);
+});
+
+test("what is inside a landmark chosen by hand does not bring a second model", () => {
+  const under = shelter([{ row: tower("alhambra", 37.17661, -3.58945), data: readFileSync("public/projects/landmarks/alhambra.bin") }]);
+  // The Alcazaba and the church of Santa María are part of the model of the Alhambra. A hotel down the hill is not.
+  assert.ok(under({ lat: 37.17711, lon: -3.59181 }));
+  assert.ok(under({ lat: 37.1764, lon: -3.58924 }));
+  assert.ok(!under({ lat: 37.17398, lon: -3.59015 }));
 });
