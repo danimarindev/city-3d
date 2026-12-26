@@ -65,7 +65,6 @@ export const LOOK: Record<LookId, Look> = {
     ambient: { sky: "#b9d0ff", ground: "#8f93ad", power: 2.35 }, glow: 0,
     snow: 1, lamps: "255,200,120",
   },
-  // Clear morning light.
   day: {
     label: "Day",
     sky: "#cfe3ee", ink: "#10263a",
@@ -116,7 +115,6 @@ export const LOOK: Record<LookId, Look> = {
     ambient: { sky: "#8c9cc9", ground: "#57506a", power: 1.6 }, glow: 0.35,
     lamps: "255,186,96",
   },
-  // White ink on blue paper.
   blueprint: {
     label: "Blueprint",
     sky: "#1746a2", ink: "#ffffff",

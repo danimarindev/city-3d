@@ -222,7 +222,6 @@ function buildModel({ city, shell, marks, props, deck, trees: planted, shade: sh
   return { group, paint, floor: bottom, shade, shades, sketch, draft };
 }
 
-/** Slow at both ends. */
 const ease = (t: number) => (t < 0.5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2);
 
 /** A model with all that the scene needs to know about it. `empty`: a base that waits for its city. */

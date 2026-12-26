@@ -129,8 +129,6 @@ function paintRunways(ctx: Ctx, { lines, ground, size }: CityData, look: Look) {
 
 /** Pools of light from the street lamps, on one side of the street and then the other. */
 function lightStreets(ctx: Ctx, city: CityData, rgb: string) {
-  // The share card paints on a server, where there are neither gradients nor images.
-  if (typeof document === "undefined") return;
   const pool = document.createElement("canvas");
   pool.width = pool.height = 64;
   const brush = pool.getContext("2d")!;

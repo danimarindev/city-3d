@@ -179,7 +179,6 @@ function pointCamera(corners: Float32Array, materials: Float32Array, city: CityD
   const up = right.clone().cross(ahead);
 
   // On screen: x, y and the inverse of the distance, which is linear there.
-  stock.onScreen.clear();
   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
   for (let i = 0; i < corners.length; i += 3) {
     const a = corners[i] - eye.x, b = corners[i + 1] - eye.y, c = corners[i + 2] - eye.z;
@@ -214,7 +213,7 @@ function pointCamera(corners: Float32Array, materials: Float32Array, city: CityD
     const a = x - eye.x, b = y - eye.y, c = z - eye.z, near = 1 / (a * ahead.x + b * ahead.y + c * ahead.z);
     return [(a * right.x + b * right.y + c * right.z) * near * zoom + left, -(a * up.x + b * up.y + c * up.z) * near * zoom + top, near];
   };
-  return { points, eye, ray, project, distance: eye.distanceTo(target), zoom };
+  return { points, eye, ray, project, distance: eye.distanceTo(target) };
 }
 
 /** The same scene from the sun, keeping only what is nearest to it. */
@@ -226,7 +225,6 @@ async function castShadows(corners: Float32Array, size: number, look: Look, turn
   const scale = SUN_MAP / (size * 1.5), middle = SUN_MAP / 2;
   // An empty map holds zeros, so everything has to be nearer than that.
   const base = size * 10;
-  stock.fromSun.clear();
   for (let i = 0; i < corners.length; i += 3) {
     const x = corners[i], y = corners[i + 1], z = corners[i + 2];
     stock.fromSun.add(
@@ -462,7 +460,7 @@ export async function renderCard(city: CityData, area: Area): Promise<Buffer> {
     for (let k = 0; k < 3; k++) table[k] = sky[k];
     if (ray.y >= 0) return;
     const down = (floor - eye.y) / ray.y, x = (eye.x + ray.x * down) / size, z = (eye.z + ray.z * down) / size, far = x * x + z * z;
-    // Only sky is left where the hub cuts the picture, to 4:3 and over the credit: it goes on with it around.
+    // Fade to the sky at the crop boundary and behind the credit.
     const h = Math.min(1, Math.abs((2 * px) / WIDE - 1) / 0.7), v = Math.min(1, Math.abs((2 * py) / HIGH - 1) / 0.87);
     const lit = Math.exp(-far * POOL) * (1 - h * h * h) * (1 - v * v * v);
     let dark = 0;
@@ -494,7 +492,6 @@ export async function renderCard(city: CityData, area: Area): Promise<Buffer> {
   };
   /** Name and coordinates on the sides of the plinth. */
   const letter = (nx: number, nz: number, x: number, y: number, z: number) => {
-    if (Math.abs(nx) < 0.5 && Math.abs(nz) < 0.5) return;
     const along = (nx * -z + nz * x) / side + 0.5;
     const u = Math.min(LABEL - 1.01, Math.max(0, along * LABEL - 0.5));
     const v = Math.min(labelHigh - 1.01, Math.max(0, ((deck - y) / tall) * labelHigh - 0.5));

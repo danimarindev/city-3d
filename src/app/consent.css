@@ -1,7 +1,6 @@
 .consent {
   position: fixed;
   z-index: 70;
-  /* Bottom right: the city's caption and CTA live bottom left; credits sit just below. */
   right: clamp(16px, 2.4vw, 28px);
   bottom: 34px;
   display: grid;
@@ -23,10 +22,6 @@
   color: #c5cfdd;
   font-size: 13px;
   line-height: 1.45;
-}
-.consent strong {
-  color: #fff;
-  font-weight: 650;
 }
 .consent a {
   color: #fff;
@@ -60,16 +55,6 @@
 }
 @media (max-width: 600px) {
   .consent {
-    right: 0;
-    bottom: 0;
-    width: 100%;
-    box-sizing: border-box;
     gap: 10px;
-    padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
-    border-width: 1px 0 0;
-    border-radius: 16px 16px 0 0;
-    box-shadow: 0 -10px 30px #0006;
   }
-  .consent p { font-size: 12.5px }
-  .consent button { height: 36px }
 }

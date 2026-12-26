@@ -21,7 +21,7 @@ bun run dev
 
 Open [localhost:3000/city](http://localhost:3000/city). No API keys or environment variables are required. Search uses [Photon](https://photon.komoot.io/) and map tiles come from OpenFreeMap, so you'll need an internet connection to explore new places.
 
-Run `bun run lint` to check the code. For a production build, run `bun run build` followed by `bun run start`.
+Run `bun test` for offline regression tests and `bun run lint` to check the code. For a production build, run `bun run build` followed by `bun run start`.
 
 ## Deployment
 

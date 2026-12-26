@@ -62,7 +62,6 @@ export function snowfall(count: number) {
     },
   };
 }
-export type Snowfall = ReturnType<typeof snowfall>;
 
 /** One colour for a whole part, and optionally how solid each vertex is. */
 function tinted(source: T.BufferGeometry, color: number, alpha?: (x: number, z: number) => number) {
@@ -208,7 +207,6 @@ export function carFleet(most: number) {
     },
   };
 }
-export type CarFleet = ReturnType<typeof carFleet>;
 
 /** The boats under way: one small mesh each, as there are only a few. */
 export function sailing() {

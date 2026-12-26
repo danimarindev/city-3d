@@ -83,7 +83,6 @@ export function CityMaker({ initial, base }: { initial: Area; base: DrawnBase })
   const [painted, setPainted] = useState(initial.look);
   /** The 3D view has taken the place of the drawing. */
   const [live, setLive] = useState(false);
-  /** The code that draws did not arrive. */
   const codeless = useRef(false);
   const [status, setStatus] = useState<Status>("loading");
   const [lost, setLost] = useState(false);

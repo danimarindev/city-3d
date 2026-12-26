@@ -6,7 +6,7 @@ import { coordinates, type Area } from "./area";
 process.env.PANGOCAIRO_BACKEND ??= "fontconfig";
 // Every picture here is a new one: a cache would only take memory.
 sharp.cache(false);
-// One core for the drawing, whatever the machine: the rest of the site lives on the others.
+// Leave CPU time for other requests while rendering cards.
 sharp.concurrency(1);
 
 /**
@@ -22,7 +22,6 @@ export function svgCanvas(side: number, erased: string) {
     strokeStyle: "",
     lineWidth: 1,
     lineCap: "round",
-    lineJoin: "round",
     globalCompositeOperation: "source-over",
     setTransform(a: number, _b: number, _c: number, _d: number, e: number) {
       scale = a;

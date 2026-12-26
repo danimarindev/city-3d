@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "danimarindev",
+      "name": "city-3d",
       "dependencies": {
         "@mapbox/vector-tile": "^3.0.0",
         "@next/third-parties": "16.1.6",

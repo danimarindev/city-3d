@@ -1,6 +1,5 @@
 import type { MeshData } from "./mesh";
 
-/** How dense the lines are. */
 export const INK = 0.8;
 
 /** The lines that a draughtsman would draw over the buildings, as pairs of points, and over the plinth. */
