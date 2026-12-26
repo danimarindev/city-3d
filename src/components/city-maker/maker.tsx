@@ -1,5 +1,7 @@
 "use client";
 
+import { AnalyticsChoice } from "@/components/analytics";
+import { GTM_ID, trackCity } from "@/lib/track";
 import { Box, ImageDown, Link2, Map as MapIcon, Share2 } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -33,10 +35,12 @@ function lettering(name: string) {
   ]);
 }
 
+/** Where the model goes: between the controls and, on phones and tablets, below the cookie banner. */
 function roomFor(stage: HTMLElement | null) {
   if (!stage) return { top: 0, bottom: 0 };
   const { top, bottom } = stage.getBoundingClientRect();
-  return { top: Math.max(top, 0), bottom: innerHeight - bottom };
+  const banner = matchMedia("(max-width: 600px), (max-width: 1100px) and (min-height: 501px)").matches && document.querySelector(".consent");
+  return { top: Math.max(top, banner ? banner.getBoundingClientRect().bottom : 0), bottom: innerHeight - bottom };
 }
 
 /** How long a text is in ems of the big title, more or less. It decides the size of the letters: see projects.css. */
@@ -221,6 +225,7 @@ export function CityMaker({ initial, base }: { initial: Area; base: DrawnBase })
     const again = sameSquare(next, wanted.current) && next.name === wanted.current.name;
     setAddress(next, from !== "map" && !again);
     if (again && (status === "ready" || status === "loading")) return;
+    trackCity("build", next.name);
     void build(next);
   };
   const paint = (look: Area["look"]) => {
@@ -246,6 +251,7 @@ export function CityMaker({ initial, base }: { initial: Area; base: DrawnBase })
       if (!scene.current || !shown.current) return;
       const about = { ...shown.current };
       setNote(await job(scene.current, about));
+      trackCity(kind, about.name);
     } catch (error) {
       // Closing the phone's share sheet is not a failure.
       if (!(error instanceof DOMException && error.name === "AbortError")) {
@@ -447,7 +453,8 @@ export function CityMaker({ initial, base }: { initial: Area; base: DrawnBase })
         <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>,{" "}
         <a href="https://docs.overturemaps.org/attribution/">Overture Maps Foundation</a>,{" "}
         <a href="https://openmaptiles.org">OpenMapTiles</a>, <a href="https://openfreemap.org">OpenFreeMap</a>. Heights
-        missing from the map are estimated; trees are illustrative.
+        missing from the map are estimated; trees are illustrative.{" "}
+        {GTM_ID && <AnalyticsChoice />}
       </footer>
 
       {picking && <Picker area={area} onClose={closeDialog} onPick={(at) => go({ ...at, name: NOWHERE }, "map")} />}

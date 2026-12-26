@@ -1,4 +1,4 @@
-/* ------------------------------------------------------------ base */
+/* Base styles */
 *, ::before, ::after { box-sizing: border-box; margin: 0; padding: 0; border: 0 solid }
 :root {
   --water: #4ab0ff;
@@ -343,6 +343,15 @@ img { max-width: 100%; height: auto }
 .maker-picture footer div > * { flex: 1; padding: 0 10px; text-decoration: none }
 .maker-picture :focus-visible { outline: 2px solid currentColor; outline-offset: 2px }
 
+/* The controls take the bottom of the screen. */
+@media (min-width: 601px) {
+  body:has(.maker) .consent { top: 84px; bottom: auto }
+}
+@media (min-width: 601px) and (max-width: 1100px) and (min-height: 501px) {
+  /* The examples have a row of their own there. */
+  body:has(.maker) .consent { top: 130px }
+}
+
 /* All in one row down to the width where the examples get their own: the height is for the model. */
 @media (min-width: 1180px) and (max-width: 1290px) {
   .maker-search { width: min(320px, 100vw - 925px) }
@@ -361,6 +370,7 @@ img { max-width: 100%; height: auto }
   .maker-choices > div { padding: 0 }
   .maker-choices button { height: 44px; border-radius: 9px }
   .maker-search li { min-height: 44px; padding: 11px 9px }
+  .consent button { height: 44px }
 }
 @media (max-width: 600px) {
   .maker { --side: 16px; padding: calc(12px + env(safe-area-inset-top)) var(--side) calc(8px + env(safe-area-inset-bottom)) }
@@ -390,8 +400,27 @@ img { max-width: 100%; height: auto }
   .maker-picker footer { flex-direction: column; align-items: stretch; gap: 10px }
   /* Three buttons in one row. */
   .maker-picture footer div > * { padding: 0 8px; font-size: 14px }
+  /* One row: the buttons of the page stay in sight, whatever the answer. */
+  body .consent {
+    left: 16px;
+    right: 16px;
+    bottom: calc(12px + env(safe-area-inset-bottom));
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    width: auto;
+    padding: 5px 5px 5px 12px;
+    border-width: 1px;
+    border-radius: 14px;
+    box-shadow: none;
+  }
+  /* Under the examples: the bottom of the screen has the buttons to share and the credits. */
+  body:has(.maker) .consent { top: calc(108px + env(safe-area-inset-top)); bottom: auto }
+  /* The places found open over the same spot. */
+  body:has(.maker-search ul:not([hidden])) .consent { visibility: hidden }
   .maker-status { padding: 10px 14px; font-size: 14px }
   .maker-status img { width: 220px; margin-bottom: 8px }
+  body .consent p { font-size: 12px; line-height: 1.35 }
+  body .consent button { height: 40px; padding: 0 12px }
 }
 
 /* The first iPhone SE: the model comes before the words. */
@@ -418,6 +447,9 @@ img { max-width: 100%; height: auto }
   .maker-note:empty { display: none }
   .maker-credit { margin-top: 6px; font-size: 11px; line-height: 1.35 }
   .maker-status img { width: 200px; margin-bottom: 8px }
+  /* Beside the model, not over it. */
+  body:has(.maker) .consent { top: 60px; width: max(200px, 50vw - 170px); padding: 10px; gap: 8px }
+  body:has(.maker) .consent p { font-size: 12px; line-height: 1.35 }
 }
 
 /* The narrowest of them: the choices need a row of their own. */
@@ -432,3 +464,4 @@ img { max-width: 100%; height: auto }
 @media (prefers-reduced-motion: reduce) {
   .maker, .maker *, .maker *::after, .maker dialog::backdrop { transition: none !important; animation: none !important }
 }
+.maker-credit button { text-decoration: underline }
