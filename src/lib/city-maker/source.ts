@@ -1,7 +1,7 @@
 import type { Terrain } from "./elevation";
 import { CITY_RESOURCES } from "@/lib/city-path";
 import { EXAMPLES, mercator, worldSide, type Area } from "./area";
-import { loadLandmarks, type Locations, type ReadLandmark } from "./landmarks";
+import { loadLandmarks, type LandmarkSource } from "./landmarks";
 import { fetchWithin, ResponseError } from "./request";
 
 /**
@@ -9,20 +9,7 @@ import { fetchWithin, ResponseError } from "./request";
  * behind a CDN. The browser asks for it directly, so this server does no work per city.
  */
 export const SOURCE = "https://tiles.openfreemap.org/planet";
-export const MONUMENTS = `${CITY_RESOURCES}/monuments`;
 const WAIT = 8000;
-
-let monuments: Promise<Locations> | undefined;
-/** The same list for every city: it is asked for once, and going to another city does not cancel it. */
-function monumentLocations() {
-  monuments ??= fetchWithin(MONUMENTS, 3500)
-    .then((bytes) => JSON.parse(new TextDecoder().decode(bytes)) as Locations)
-    .catch((error) => {
-      monuments = undefined;
-      throw error;
-    });
-  return monuments;
-}
 
 /** Spread retries after an outage, and respect rate limits. */
 async function backoff(error: unknown) {
@@ -86,15 +73,19 @@ async function tileBytes(x: number, y: number, local: ReadTile | undefined, sign
   }
 }
 
-/** A file of the monuments, uncompressed: see landmarks.ts. */
-export async function landmarkBytes(file: string, signal: AbortSignal) {
-  const bytes = await fetchWithin(`${CITY_RESOURCES}/landmarks/${file}`, 3500, signal);
-  if (!file.endsWith(".bin")) return bytes;
-  return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer());
-}
+/** The address of the list of monuments in a square. The page asks for the first one in advance. */
+export const nearUrl = ({ lat, lon, size }: Place) => `${CITY_RESOURCES}/near?at=${lat.toFixed(5)},${lon.toFixed(5)}&size=${size}`;
 
-export async function downloadCity({ lat, lon, size }: Area, signal: AbortSignal, read?: ReadLandmark, local = localTile) {
-  const monuments = loadLandmarks({ lat, lon, size }, read ?? landmarkBytes, signal, read ? undefined : monumentLocations());
+const webLandmarks: LandmarkSource = {
+  near: async (area, signal) => JSON.parse(new TextDecoder().decode(await fetchWithin(nearUrl(area), 3500, signal))),
+  async model(id, signal) {
+    const bytes = await fetchWithin(`${CITY_RESOURCES}/landmarks/${id}.bin`, 3500, signal);
+    return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer());
+  },
+};
+
+export async function downloadCity({ lat, lon, size }: Area, signal: AbortSignal, source = webLandmarks, local = localTile) {
+  const monuments = loadLandmarks({ lat, lon, size }, source, signal);
   const first = hasTiles({ lat, lon, size }) ? local : undefined;
   const n = 2 ** 14;
   const [cx, cy] = mercator({ lat, lon }).map((v) => v * n);

@@ -14,7 +14,7 @@ Turn a place on the map into a 3D model in your browser. [Try the live demo](htt
 
 ## Run locally
 
-Use Node.js 22 and Bun 1.3. From the repository root, run
+Use Node.js 22.13 or later and Bun 1.3. From the repository root, run
 
 ```sh
 bun install --frozen-lockfile
@@ -64,7 +64,13 @@ The interactive scene, saved PNG, GLB and link previews use the same terrain. A 
 
 ### Landmarks
 
-Some of the most famous landmarks, such as the Eiffel Tower, the Colosseum and the Sydney Opera House, are modelled in code by this project. The other landmark models are built from OpenStreetMap data. [LANDMARKS.md](LANDMARKS.md) lists them all and says which is which. To add one or improve it, follow the [landmark guide](tools/landmarks/README.md).
+Search for a city such as Madrid or Barcelona to discover nearby places, or type a place name in English or Spanish. A cube marks a dedicated 3D model. A map pin marks a place such as Plaza Mayor or La Rambla that opens directly in the ordinary 3D city scene.
+
+Some of the most famous landmarks, such as the Eiffel Tower, the Colosseum and the Sydney Opera House, are modelled in code by this project. The other landmark models are built from OpenStreetMap data. [LANDMARKS.md](LANDMARKS.md) says which is which.
+
+`bun run dev` and `bun run build` put all of them in `build/landmarks.sqlite`, a read-only database that the server opens with the SQLite of Node.js. The browser never downloads the whole list: it asks for the landmarks of a square or of a search, and then for the models that it needs. `bun run landmarks:million` repeats the real models up to a million and measures those queries.
+
+To discover and generate models in bulk, see [automated landmark generation](tools/landmarks/README.md#discover-and-generate-landmarks-in-bulk). The same guide explains how to add or improve a single model.
 
 ## Contributing
 

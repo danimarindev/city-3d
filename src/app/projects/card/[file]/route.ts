@@ -5,7 +5,7 @@ import { tilePixels } from "@/lib/city-maker/card-ink";
 import { fetchTerrain } from "@/lib/city-maker/elevation";
 import { applyTerrain } from "@/lib/city-maker/prepare";
 import { parseCard } from "@/lib/city-maker/card-url";
-import { landmarkFile, tileFile } from "@/lib/city-maker/landmark-files";
+import { serverLandmarks, tileFile } from "@/lib/city-maker/landmark-files";
 import { loadCity } from "@/lib/city-maker/tiles";
 
 /** Pictures kept in memory, at some 150 kB each. */
@@ -38,7 +38,7 @@ async function draw(area: Area) {
   try {
     // The race also covers what the signal does not reach.
     const [city, terrain] = await Promise.all([
-      Promise.race([loadCity(area, AbortSignal.timeout(TILES_MS), landmarkFile, tileFile), late(TILES_MS, "Map data")]),
+      Promise.race([loadCity(area, AbortSignal.timeout(TILES_MS), serverLandmarks, tileFile), late(TILES_MS, "Map data")]),
       fetchTerrain(area, 128, AbortSignal.timeout(3000), tilePixels).catch(() => undefined),
     ]);
     if (terrain) applyTerrain(city, terrain);

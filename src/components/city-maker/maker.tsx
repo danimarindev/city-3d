@@ -15,7 +15,7 @@ import { LOOK } from "@/lib/city-maker/looks";
 import type { DrawnBase } from "@/lib/city-maker/view";
 import { modelFor } from "@/lib/city-maker/model";
 import type { CityScene } from "@/lib/city-maker/scene";
-import { hasTiles, MONUMENTS, SOURCE } from "@/lib/city-maker/source";
+import { hasTiles, nearUrl, SOURCE } from "@/lib/city-maker/source";
 import { PictureDialog, type Picture } from "./picture";
 import { useCinema } from "./cinema";
 import { PlaceSearch } from "./search";
@@ -101,7 +101,7 @@ export function CityMaker({ initial, base }: { initial: Area; base: DrawnBase })
   const usable = status === "ready" && !lost;
   const { cinema, button: cinemaButton, enter } = useCinema(canvas, usable && !picking && !picture && !credits && !busy);
   for (const { url } of terrainTiles(initial).tiles) preload(url, { as: "fetch", crossOrigin: "anonymous" });
-  preload(MONUMENTS, { as: "fetch", crossOrigin: "anonymous" });
+  preload(nearUrl(initial), { as: "fetch", crossOrigin: "anonymous" });
   if (!hasTiles(area)) {
     preconnect("https://tiles.openfreemap.org", { crossOrigin: "anonymous" });
     preload(SOURCE, { as: "fetch", crossOrigin: "anonymous" });

@@ -162,6 +162,8 @@ img { max-width: 100%; height: auto }
   left: 0;
   right: 0;
   max-height: min(440px, 45dvh);
+  scrollbar-width: thin;
+  scrollbar-color: #ffffff52 transparent;
   overflow-y: auto;
   overscroll-behavior: contain;
 }
@@ -181,6 +183,9 @@ img { max-width: 100%; height: auto }
 .maker-search [data-examples] li { font-size: 14px; padding: 11px 9px }
 .maker-search [data-examples] li.empty { grid-column: 1 / -1; color: #b6c4da; font-size: 13px; font-weight: 550; min-height: 0 }
 .maker-search li span { font-size: 14px; opacity: 0.8 }
+.maker-sight { display: flex; align-items: center; gap: 2px; overflow-wrap: anywhere }
+.maker-search .maker-sight svg { flex: none; color: #b6dafe; opacity: 1 }
+.maker-sight span { display: block; color: #d3e2f5 }
 .maker-search li.empty { cursor: default }
 .maker-search li:active:not(.empty), .maker-search li[aria-selected="true"] {
   background: #ffffff1a;

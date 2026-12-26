@@ -3,14 +3,14 @@ import { readdir, readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { gunzipSync } from "node:zlib";
 import { onMap, SIZES } from "../src/lib/city-maker/area";
-import { landmarkFile } from "../src/lib/city-maker/landmark-files";
-import { GLASS, readIndex, unpack } from "../src/lib/city-maker/landmarks";
+import { fromRows, GLASS, UNIT, unpack } from "../src/lib/city-maker/landmarks";
 import { pack } from "../tools/landmarks/file";
 import { landmarkList } from "../tools/landmarks/list";
-import { build, loadModel, modelled, readPlaces } from "../tools/landmarks/places";
+import { build, loadModel, modelled, readPlaces, readRows } from "../tools/landmarks/places";
 
 // Nobody can review these binary files in a pull request, so everything that the app trusts is checked here.
-const index = await readIndex(landmarkFile, new AbortController().signal);
+const index = fromRows(readRows());
+const model = async (id: string) => new Uint8Array(gunzipSync(await readFile(`public/projects/landmarks/${id}.bin`)));
 
 test("the index has safe, unique names and places on the map", () => {
   assert.equal(new Set(index.map(({ id }) => id)).size, index.length);
@@ -46,13 +46,13 @@ test("the files of our models match their code: run bun run landmark bake <id>",
     assert.deepEqual([row.lat, row.lon], [+it.lat.toFixed(5), +it.lon.toFixed(5)], id);
     if (it.size) assert.equal(row.size, it.size, id);
     const { data } = pack([build(id, it)]);
-    assert.ok(gunzipSync(data).equals(await landmarkFile(`${id}.bin`)), `${id}.bin is not what its model makes`);
+    assert.ok(gunzipSync(data).equals(await model(id)), `${id}.bin is not what its model makes`);
   }
 });
 
 test("every model has the declared numbers, valid colours and triangles inside its points", async () => {
-  for (const { id } of index.filter(({ drawn }) => drawn)) {
-    const bytes = await landmarkFile(`${id}.bin`);
+  for (const { id, size } of index.filter(({ drawn }) => drawn)) {
+    const bytes = await model(id);
     const pieces = unpack(bytes);
     assert.ok(pieces.length > 0, id);
     const header = new Uint32Array(bytes.buffer, 0, 1)[0];
@@ -61,6 +61,7 @@ test("every model has the declared numbers, valid colours and triangles inside i
     for (const { points, index: corners, paint, colors, mask, trees } of pieces) {
       for (const color of colors) assert.ok(color === GLASS || /^#[0-9a-f]{6}$/i.test(color), `${id}: ${color}`);
       assert.equal(points.length % 3, 0, id);
+      assert.ok(points.every((value, i) => i % 3 === 1 || Math.abs(value * UNIT) <= size), id);
       assert.equal(corners.length, paint.length * 3, id);
       assert.ok(corners.every((i) => i < points.length / 3), id);
       assert.ok(paint.every((color) => (color & 127) < colors.length), id);
