@@ -51,9 +51,13 @@ export async function copy(text: string) {
     field.style.cssText = "position:fixed;top:0;opacity:0;font-size:16px";
     document.body.append(field);
     field.select();
-    const done = document.execCommand("copy");
-    field.remove();
-    return done;
+    try {
+      return document.execCommand("copy");
+    } catch {
+      return false;
+    } finally {
+      field.remove();
+    }
   }
 }
 
@@ -72,6 +76,7 @@ const warmed = new Set<string>();
 export function warmCard(area: Area) {
   const path = cardPath(area);
   if (warmed.has(path)) return;
+  if (warmed.size >= 64) warmed.delete(warmed.values().next().value!);
   warmed.add(path);
   fetch(path)
     // A redirect is the fallback picture: the server was too busy.
