@@ -6,8 +6,8 @@ City 3D knows 224070 landmarks, including squares, parks, markets, bridges and s
 
 | Shape | Landmarks |
 | --- | --- |
-| [Modelled by us](#modelled-by-us) | 50 |
-| [Built from map data](#built-from-map-data) | 780 |
+| [Modelled by us](#modelled-by-us) | 54 |
+| [Built from map data](#built-from-map-data) | 776 |
 | [Search only](#search-only) | 221 |
 | [Found in 137 map extracts](#found-in-map-extracts) | 48717 models and 174302 other places |
 
@@ -45,6 +45,7 @@ Some of the most famous landmarks. The code in [`tools/landmarks/models`](tools/
 | Great Pyramid of Giza | Gran Pirámide de Guiza | Guiza | `great-pyramid-of-giza` |
 | Great Wall of China | Gran Muralla China | Norte de China | `great-wall-of-china` |
 | Hagia Sophia | Santa Sofía | Estambul | `hagia-sophia` |
+| Himeji Castle | Castillo de Himeji | Himeji | `himeji-castle` |
 | Leaning Tower of Pisa | Torre de Pisa | Pisa | `leaning-tower-of-pisa` |
 | Machu Picchu | Machu Picchu | Cusco | `machu-picchu` |
 | Mont Saint-Michel | Mont Saint-Michel | Normandía | `mont-saint-michel` |
@@ -53,6 +54,8 @@ Some of the most famous landmarks. The code in [`tools/landmarks/models`](tools/
 | Parthenon | Partenón | Atenas | `parthenon` |
 | Petra Treasury | El Tesoro | Petra | `petra-treasury` |
 | Porxada | La Porxada | Granollers | `porxada` |
+| Potala Palace | Palacio de Potala | Lhasa | `potala-palace` |
+| Prambanan | Prambanan | Java | `prambanan` |
 | Pyramid of Khafre | Pirámide de Kefrén | Guiza | `pyramid-of-khafre` |
 | Pyramid of Menkaure | Pirámide de Micerino | Guiza | `pyramid-of-menkaure` |
 | Santiago Bernabéu Stadium | Estadio Santiago Bernabéu | Madrid | `santiago-bernabeu-stadium` |
@@ -66,6 +69,7 @@ Some of the most famous landmarks. The code in [`tools/landmarks/models`](tools/
 | Sydney Opera House | Ópera de Sídney | Sídney | `sydney-opera-house` |
 | Taj Mahal | Taj Mahal | Agra | `taj-mahal` |
 | The Great Sphinx | Gran Esfinge | Guiza | `the-great-sphinx` |
+| The Motherland Calls | La Madre Patria llama | Volgogrado | `the-motherland-calls` |
 | Tower Bridge | Puente de la Torre | Londres | `tower-bridge` |
 | Washington Monument | Monumento a Washington | Washington D. C. | `washington-monument` |
 | Wembley Stadium | Estadio de Wembley | Londres | `wembley-stadium` |
@@ -373,7 +377,6 @@ Prebuilt from the building outlines and parts in OpenStreetMap, some of them obt
 | Havana Cathedral | Catedral de La Habana | La Habana | `havana-cathedral` |
 | Heidelberg Castle | Castillo de Heidelberg | Heidelberg | `heidelberg-castle` |
 | Helsinki Cathedral | Catedral de Helsinki | Helsinki | `helsinki-cathedral` |
-| Himeji Castle | Castillo de Himeji | Himeji | `himeji-castle` |
 | Hiroshima Peace Memorial | Cúpula Genbaku | Hiroshima | `hiroshima-peace-memorial` |
 | Ho Chi Minh Mausoleum | Mausoleo de Ho Chi Minh | Hanói | `ho-chi-minh-mausoleum` |
 | Hochosterwitz Castle | Castillo de Hochosterwitz | Carintia | `hochosterwitz-castle` |
@@ -614,10 +617,8 @@ Prebuilt from the building outlines and parts in OpenStreetMap, some of them obt
 | Plaza de toros Real de San Carlos | Plaza de Toros Real de San Carlos | Colonia del Sacramento | `plaza-de-toros-real-de-san-carlos` |
 | Ponte Vecchio | Ponte Vecchio | Florencia | `ponte-vecchio` |
 | Porta Nigra | Porta Nigra | Tréveris | `porta-nigra` |
-| Potala Palace | Palacio de Potala | Lhasa | `potala-palace` |
 | Powder Tower | Torre de la Pólvora | Praga | `powder-tower` |
 | Prague Castle | Castillo de Praga | Praga | `prague-castle` |
-| Prambanan | Prambanan | Java | `prambanan` |
 | Preah Vihear Temple | Templo de Preah Vihear | Preah Vihear | `preah-vihear-temple` |
 | Predjama Castle | Castillo de Predjama | Postojna | `predjama-castle` |
 | Prophet's Mosque | Mezquita del Profeta | Medina | `prophet-s-mosque` |
@@ -772,7 +773,6 @@ Prebuilt from the building outlines and parts in OpenStreetMap, some of them obt
 | Temppeliaukio Church | Temppeliaukio | Helsinki | `temppeliaukio-church` |
 | Terracotta Army | Guerreros de Terracota | Xi'an | `terracotta-army` |
 | The Gherkin | The Gherkin | Londres | `the-gherkin` |
-| The Motherland Calls | La Madre Patria llama | Volgogrado | `the-motherland-calls` |
 | The Pentagon | El Pentágono | Arlington | `the-pentagon` |
 | The Shard | The Shard | Londres | `the-shard` |
 | Theatro Municipal | Teatro Municipal de Río | Río de Janeiro | `theatro-municipal` |
