@@ -1,0 +1,47 @@
+import assert from "node:assert/strict";
+import { readdir } from "node:fs/promises";
+import { test } from "node:test";
+import { onMap, SIZES } from "../src/lib/city-maker/area";
+import { landmarkFile } from "../src/lib/city-maker/landmark-files";
+import { GLASS, readIndex, unpack } from "../src/lib/city-maker/landmarks";
+
+// Nobody can review these binary files in a pull request, so everything that the app trusts is checked here.
+const index = await readIndex(landmarkFile, new AbortController().signal);
+
+test("the index has safe, unique names and places on the map", () => {
+  assert.equal(new Set(index.map(({ id }) => id)).size, index.length);
+  for (const { id, name, spanish, city, lat, lon, size } of index) {
+    assert.match(id, /^[a-z0-9]+(-[a-z0-9]+)*$/);
+    for (const text of [name, spanish, city]) {
+      assert.equal(typeof text, "string", id);
+      assert.doesNotMatch(text, /[<>\p{Cc}\u202a-\u202e\u2066-\u2069]|https?:/u, id);
+    }
+    assert.ok(onMap(lat, lon), id);
+    assert.ok((SIZES as readonly number[]).includes(size), id);
+  }
+});
+
+test("the folder holds the models of the index and nothing else", async () => {
+  const expected = ["index.json", ...index.filter(({ drawn }) => drawn).map(({ id }) => `${id}.bin`)];
+  assert.deepEqual((await readdir("public/projects/landmarks")).sort(), expected.sort());
+});
+
+test("every model has the declared numbers, valid colours and triangles inside its points", async () => {
+  for (const { id } of index.filter(({ drawn }) => drawn)) {
+    const bytes = await landmarkFile(`${id}.bin`);
+    const pieces = unpack(bytes);
+    assert.ok(pieces.length > 0, id);
+    const header = new Uint32Array(bytes.buffer, 0, 1)[0];
+    const body = pieces.reduce((sum, p) => sum + p.points.byteLength + p.index.byteLength + p.paint.byteLength, 0);
+    assert.equal(4 + header + body, bytes.length, `${id} has other data`);
+    for (const { points, index: corners, paint, colors, mask, trees } of pieces) {
+      for (const color of colors) assert.ok(color === GLASS || /^#[0-9a-f]{6}$/i.test(color), `${id}: ${color}`);
+      assert.equal(points.length % 3, 0, id);
+      assert.equal(corners.length, paint.length * 3, id);
+      assert.ok(corners.every((i) => i < points.length / 3), id);
+      assert.ok(paint.every((color) => (color & 127) < colors.length), id);
+      assert.ok(mask.flat(2).every(Number.isFinite), id);
+      assert.ok(trees.every((t) => [t.x, t.y, t.z, t.r].every(Number.isFinite)), id);
+    }
+  }
+});

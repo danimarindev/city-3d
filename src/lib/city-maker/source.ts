@@ -23,6 +23,13 @@ async function backoff(error: unknown) {
   await new Promise((resolve) => setTimeout(resolve, 200 + Math.random() * 200));
 }
 
+/** The server also follows this address, so an answer that has been tampered with must not send it elsewhere. */
+function readTemplate(bytes: Uint8Array) {
+  const url: unknown = JSON.parse(new TextDecoder().decode(bytes)).tiles?.[0];
+  if (typeof url !== "string" || !url.startsWith(`${new URL(SOURCE).origin}/`)) throw new Error("Unexpected address of the tiles");
+  return url;
+}
+
 let template: Promise<string> | undefined;
 /** The address of the tiles changes with every edition of the map. */
 function tileUrl() {
@@ -32,7 +39,7 @@ function tileUrl() {
       await backoff(error);
       return fetchWithin(SOURCE, 3500);
     })
-    .then((bytes) => JSON.parse(new TextDecoder().decode(bytes)).tiles[0] as string)
+    .then(readTemplate)
     .catch((error) => {
       template = undefined;
       throw error;

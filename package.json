@@ -7,38 +7,32 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "bun test"
+    "test": "bun test",
+    "smoke": "bun tests/smoke.ts"
   },
   "dependencies": {
     "@mapbox/vector-tile": "^3.0.0",
-    "@next/third-parties": "16.1.6",
+    "@next/third-parties": "16.5.3",
     "geist": "^1.10.0",
-    "lucide-react": "^1.94.0",
+    "lucide-react": "^1.96.0",
     "maplibre-gl": "^6.23.1",
-    "next": "16.1.6",
+    "next": "16.5.3",
     "pbf": "^5.2.1",
     "react": "19.2.3",
     "react-dom": "19.2.3",
-    "sharp": "^0.34.5",
+    "sharp": "^0.35.6",
     "three": "^0.188.0"
   },
   "devDependencies": {
-    "@types/node": "^20",
-    "@types/react": "^19",
-    "@types/react-dom": "^19",
+    "@types/node": "^20.19.43",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
     "@types/three": "^0.187.0",
-    "eslint": "^9",
-    "eslint-config-next": "16.1.6",
-    "typescript": "^5"
+    "eslint": "^9.39.5",
+    "eslint-config-next": "16.5.3",
+    "typescript": "^5.9.3"
   },
-  "ignoreScripts": [
-    "sharp",
-    "unrs-resolver"
-  ],
-  "trustedDependencies": [
-    "sharp",
-    "unrs-resolver"
-  ],
+  "trustedDependencies": [],
   "description": "Build and share 3D models of cities and landmarks from open map data.",
   "license": "MIT",
   "homepage": "https://projects.danimarin.dev/city"

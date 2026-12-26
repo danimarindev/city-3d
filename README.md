@@ -28,6 +28,12 @@ Run `bun test` for offline regression tests and `bun run lint` to check the code
 
 The app runs under `/city`. Forward both `/city` and `/city/*` to the Next.js server on port 3000. Preserve the path and query string, including for `/city/_next/*` and `/city/projects/*`. Use `/city` for health checks. Other paths on the same host can stay with the existing site.
 
+### Security
+
+Every page has a Content Security Policy with a nonce of its own, so do not cache its HTML in a proxy or CDN. The allowed outside services are in [`src/lib/security.ts`](src/lib/security.ts). Set `Strict-Transport-Security` where TLS ends, since it covers the whole host.
+
+Link previews use the CPU: the server draws one at a time and keeps up to 30 waiting. Limit requests per visitor to `/city/projects/card/*` in your proxy or CDN. To report a vulnerability, read the [security policy](SECURITY.md).
+
 ### Optional analytics
 
 Leave `NEXT_PUBLIC_GTM_ID` empty to disable analytics and the consent prompt. To enable them, set your public Google Tag Manager container ID in the build environment and rebuild. For local testing, copy [.env.example](.env.example) to `.env.local` and restart the dev server.

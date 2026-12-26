@@ -15,5 +15,5 @@
 ## Checklist
 
 - [ ] The pull request contains a single change
-- [ ] `bun run lint`, `bun test` and `bun run build` pass
+- [ ] `bun run lint`, `bun test`, `bun run build` and `bun run smoke` pass
 - [ ] I added or updated tests and documentation where needed

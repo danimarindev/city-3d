@@ -1,0 +1,21 @@
+version: 2
+updates:
+  - package-ecosystem: bun
+    directory: /
+    schedule:
+      interval: weekly
+    # Hijacked releases are usually found within days. Security updates ignore this wait.
+    cooldown:
+      default-days: 7
+    groups:
+      next:
+        patterns: ["next", "@next/*", "eslint-config-next"]
+      minor:
+        update-types: [minor, patch]
+        exclude-patterns: ["next", "@next/*", "eslint-config-next"]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7

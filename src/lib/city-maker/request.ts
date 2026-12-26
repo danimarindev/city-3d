@@ -4,6 +4,9 @@ export class ResponseError extends Error {
   }
 }
 
+/** Several times the largest file of the map. More than this is a fault, or somebody filling the memory. */
+export const MAX_BYTES = 16 * 1024 * 1024;
+
 /**
  * Downloads a file, giving up when nothing arrives for `wait` milliseconds. In-app browsers can
  * leave a request hanging for ever, but a big file on a slow phone must be let to finish.
@@ -24,12 +27,19 @@ export async function fetchWithin(url: string, wait: number, signal?: AbortSigna
     if (!res.ok) throw new ResponseError(res.url, res.status);
     if (!res.body) return new Uint8Array(await res.arrayBuffer());
     const parts: Uint8Array[] = [];
+    let size = 0;
     const reader = res.body.getReader();
     for (let step = await reader.read(); !step.done; step = await reader.read()) {
       rearm();
+      size += step.value.length;
+      if (size > MAX_BYTES) {
+        const error = new Error(`${url} is too big`);
+        control.abort(error);
+        throw error;
+      }
       parts.push(step.value);
     }
-    const all = new Uint8Array(parts.reduce((sum, part) => sum + part.length, 0));
+    const all = new Uint8Array(size);
     let at = 0;
     for (const part of parts) {
       all.set(part, at);
