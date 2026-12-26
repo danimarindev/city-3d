@@ -13,6 +13,7 @@ import { paintGround, plantTrees } from "./ground";
 import { carFleet, sailing, snowfall } from "./life";
 import { LOOK, type Look } from "./looks";
 import { geometryOf } from "./buffer-geometry";
+import { creditOf } from "./credit";
 import type { Model } from "./prepare";
 import { INK, outlines } from "./outline";
 import { atOnce, shadeOf, tableShadow, TABLE_SIDE } from "./shade";
@@ -22,7 +23,6 @@ import type { CityData } from "./tiles";
 import { treeMesh, treeTint } from "./trees";
 import { boxOf, openingView, outline, quarter, sweptBox, towardsSun, uprightView, waitingOutline, waitingView, type Box } from "./view";
 
-const CREDIT = "© OpenStreetMap contributors, Overture Maps Foundation, OpenMapTiles, OpenFreeMap";
 const GROW_SECONDS = 1.75;
 /** A city goes away faster than it comes: the next one may be ready. */
 const SINK_SECONDS = 0.45;
@@ -55,7 +55,7 @@ function disposeAll(root: T.Object3D) {
 function buildModel({ city, shell, marks, props, deck, banks, trees: planted, shade: shaded }: Model, area: Area, shared: Uniforms, detail: number) {
   const group = new T.Group();
   // Kept in the exported file: the data licence (ODbL) asks for it.
-  group.userData = { attribution: city.terrain ? CREDIT + ", Mapzen Terrain Tiles" : CREDIT, source: "https://projects.danimarin.dev/city" };
+  group.userData = { attribution: creditOf(city, ["OpenMapTiles", "OpenFreeMap"]), source: "https://projects.danimarin.dev/city" };
   const add = (name: string, geometry: T.BufferGeometry, material: T.Material, cast = true) => {
     const mesh = new T.Mesh(geometry, material);
     mesh.name = name;
@@ -824,7 +824,7 @@ export function createCityScene(
         ctx.textAlign = "right";
         ctx.globalAlpha = 0.75;
         ctx.font = `400 20px ${family}`;
-        ctx.fillText("© OpenStreetMap contributors, Overture Maps Foundation" + (city.terrain ? ", Mapzen Terrain Tiles" : ""), width - 44, height - 40);
+        ctx.fillText(creditOf(city), width - 44, height - 40);
         return new Promise<Blob>((resolve, reject) =>
           out.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("The browser could not make the picture"))), "image/png"),
         );
