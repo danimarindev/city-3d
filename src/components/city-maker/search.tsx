@@ -124,8 +124,8 @@ export function PlaceSearch({ onPick }: { onPick: (hit: Hit) => void }) {
             id={`${list}-${i}`}
             role="option"
             aria-selected={i === active}
-            // Before the input loses focus and closes the list.
-            onPointerDown={(e) => e.preventDefault()}
+            // Keeps the focus, whose loss closes the list. On iPhones, doing it on pointerdown does not.
+            onMouseDown={(e) => e.preventDefault()}
             onClick={() => pick(hit)}
           >
             <strong>{hit.name}</strong> <span>{hit.detail}</span>
