@@ -3,6 +3,7 @@ import { between, distance } from "./geometry";
 import { mesher } from "./mesh";
 import { BLIND, flat, pitched, windowStart } from "./roofs";
 import type { Block, CityData, Pt } from "./tiles";
+import { wallsOf } from "./walls";
 
 /** Water level on the flat model, also used as the local origin for boats. */
 export const WATER = -3;
@@ -74,7 +75,7 @@ export function foundations(city: CityData) {
  * both with the building's seed after the point.
  */
 export function buildingMesh(city: CityData, ranges = foundations(city)) {
-  const shell = mesher();
+  const drawn = mesher(), { mesh: shell, finish } = wallsOf(drawn);
   const foundationMargin = BANK + 0.1;
   const wet = city.terrain ? undefined : waterAt(city);
   city.blocks.forEach((block, order) => {
@@ -119,5 +120,6 @@ export function buildingMesh(city: CityData, ranges = foundations(city)) {
     }
     cover(tone);
   });
-  return shell.data();
+  finish();
+  return drawn.data();
 }
