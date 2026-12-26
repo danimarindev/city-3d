@@ -37,6 +37,10 @@ The app loads GTM after consent and remembers the choice on this origin. Visitor
 
 Next.js, React and TypeScript power the app. MapLibre GL handles map selection. A worker decodes vector tiles with @mapbox/vector-tile and pbf, and Three.js renders the scene and exports GLB files. Sharp generates link previews on the server.
 
+## Contributing
+
+Bug reports and pull requests are welcome. Read the [contributing guide](CONTRIBUTING.md) first.
+
 ## Data and license
 
 Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) and [Overture Maps Foundation](https://docs.overturemaps.org/attribution/). Tiles use the [OpenMapTiles](https://openmaptiles.org/) schema and are served by [OpenFreeMap](https://openfreemap.org/). Missing building heights are estimated.
