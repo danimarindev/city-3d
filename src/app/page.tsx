@@ -46,7 +46,7 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
     metadataBase: new URL("https://projects.danimarin.dev"),
     alternates: { canonical: CITY_PATH },
     openGraph: { type: "website", url: shared ? `${CITY_PATH}?${areaQuery(area)}` : CITY_PATH, title, description, images: [image] },
-    twitter: { card: "summary_large_image", creator: "@danimarin_04", title, description, images: [image] },
+    twitter: { card: "summary_large_image", creator: "@danimarindev", title, description, images: [image] },
   };
 }
 
