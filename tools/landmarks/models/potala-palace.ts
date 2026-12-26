@@ -1,5 +1,5 @@
 import { monument } from "../landmark";
-import { circle, type Model, type P2, type P3 } from "../model";
+import { exact, circle, type Model, type P2, type P3 } from "../model";
 import { block, inset, near, on, sides } from "../plan";
 /** Outlines from OpenStreetMap, © its contributors and under the ODbL, in metres from the origin below. */
 import plan from "../outlines/potala-palace.json";
@@ -16,7 +16,7 @@ function massif(m: Model, r: P2[], h: number, front: number, { wall = WHITE, fro
   const same = walls.length === upper.length;
   walls.forEach(([a, b], i) => {
     const [d, c] = same ? upper[i] : [a, b], foot = (p: P2) => (from ? from : p[1] > front ? 0 : 0.2);
-    const l = Math.hypot(b[0] - a[0], b[1] - a[1]), out = (b[0] - a[0]) / (l || 1), rows = Math.floor((h - from - first - frieze - 1) / 4.6);
+    const l = exact(Math.hypot(b[0] - a[0], b[1] - a[1])), out = (b[0] - a[0]) / (l || 1), rows = Math.floor((h - from - first - frieze - 1) / 4.6);
     /** A point of the wall: from `a` to `b`, at a height, a little outwards. */
     const at = (t: number, y: number, off = 0): P3 => {
       const k = (y - from) / (h - from), px = (a[0] + (b[0] - a[0]) * t) * (1 - k) + (d[0] + (c[0] - d[0]) * t) * k, pz = (a[1] + (b[1] - a[1]) * t) * (1 - k) + (d[1] + (c[1] - d[1]) * t) * k;

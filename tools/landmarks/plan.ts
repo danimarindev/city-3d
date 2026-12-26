@@ -1,5 +1,5 @@
 /** Helpers for models that start from outlines on the ground. */
-import { rect, type Model, type P2 } from "./model";
+import { exact, rect, type Model, type P2 } from "./model";
 
 const turnOf = (r: P2[]) => r.reduce((s, [x, z], i) => { const [a, b] = r[(i + 1) % r.length]; return s + x * b - a * z; }, 0);
 export const middle = (r: P2[]): P2 => [r.reduce((s, p) => s + p[0], 0) / r.length, r.reduce((s, p) => s + p[1], 0) / r.length];
@@ -9,11 +9,11 @@ export const sides = (r: P2[]) => { const o = turnOf(r) < 0 ? r : [...r].reverse
 /** Draws on a wall from `a` to `b`: x along it from its middle, z outwards. */
 export function on(m: Model, [a, b]: [P2, P2], y: number, make: (length: number) => void) {
   const dx = b[0] - a[0], dz = b[1] - a[1];
-  m.at((a[0] + b[0]) / 2, y, (a[1] + b[1]) / 2, () => make(Math.hypot(dx, dz)), Math.atan2(dz, dx));
+  m.at((a[0] + b[0]) / 2, y, (a[1] + b[1]) / 2, () => make(exact(Math.hypot(dx, dz))), Math.atan2(dz, dx));
 }
-/** The rectangle around an outline, turned like its longest wall. */
+/** The rectangle around an outline, turned like its longest wall, or the first of them. */
 export function box(r: P2[]) {
-  const [a, b] = sides(r).reduce((p, q) => (Math.hypot(q[1][0] - q[0][0], q[1][1] - q[0][1]) > Math.hypot(p[1][0] - p[0][0], p[1][1] - p[0][1]) ? q : p));
+  const [a, b] = sides(r).reduce((p, q) => (Math.hypot(q[1][0] - q[0][0], q[1][1] - q[0][1]) > Math.hypot(p[1][0] - p[0][0], p[1][1] - p[0][1]) + 1e-6 ? q : p));
   const turn = Math.atan2(b[1] - a[1], b[0] - a[0]), c = Math.cos(turn), s = Math.sin(turn);
   const u = r.map(([x, z]) => x * c + z * s), v = r.map(([x, z]) => z * c - x * s);
   const u0 = Math.min(...u), u1 = Math.max(...u), v0 = Math.min(...v), v1 = Math.max(...v), p = (u0 + u1) / 2, q = (v0 + v1) / 2;

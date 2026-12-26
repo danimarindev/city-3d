@@ -11,6 +11,9 @@ type Move = (p: P3) => P3;
 
 const same = (a: P3, b: P3) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) < 0.004;
 
+/** Drops the last digits, where machines differ, so that all of them cut a face into the same triangles. */
+export const exact = (v: number) => Math.round(v * 1e6) / 1e6;
+
 /** Points of a circle or an ellipse, starting at the east and turning towards the south. */
 export function circle(r: number, sides = 24, rz = r, turn = 0): P2[] {
   return Array.from({ length: sides }, (_, i) => {
@@ -79,7 +82,7 @@ export class Model {
   /** Like `flat`, with a height for each point: a roof. */
   slope(ring: P2[], y: (p: P2) => number, holes: P2[][] = [], down = false) {
     if (ring.length < 3) return;
-    const flat = [ring, ...holes].map((r) => r.map(([x, z]) => new Vector2(x, z)));
+    const flat = [ring, ...holes].map((r) => r.map(([x, z]) => new Vector2(exact(x), exact(z))));
     const points = flat.flat();
     for (const face of ShapeUtils.triangulateShape(flat[0], flat.slice(1))) {
       const [p, q, r] = face.map((i) => points[i]);
@@ -194,7 +197,7 @@ export class Model {
     const doors = holes.filter((_, i) => !(openings[i].sill ?? 0)).sort((a, b) => b[0][0] - a[0][0]);
     const outline: P2[] = [[-w / 2, 0], [-w / 2, h], [w / 2, h], [w / 2, 0], ...doors.flat()];
     const inside = holes.filter((_, i) => (openings[i].sill ?? 0) > 0);
-    const shape = [outline, ...inside].map((r) => r.map(([x, y]) => new Vector2(x, y)));
+    const shape = [outline, ...inside].map((r) => r.map(([x, y]) => new Vector2(exact(x), exact(y))));
     const points = shape.flat();
     for (const face of ShapeUtils.triangulateShape(shape[0], shape.slice(1))) {
       const [p, b, c] = face.map((i) => points[i]);

@@ -10,11 +10,12 @@ export type Part = { mask: P2[][]; model: Model; long?: boolean; face?: number }
 function weld({ model, mask, long, face }: Part, colors: string[]) {
   const seen = new Map<string, number>(), points: number[] = [], index: number[] = [], paint: number[] = [];
   for (const { at, color } of model.triangles) {
-    const three = at.map((p) => p.map((v) => Math.round(v / UNIT)));
+    // Sines differ in their last digit between machines. The nudge keeps that from deciding how a half is rounded.
+    const three = at.map((p) => p.map((v) => Math.round(v / UNIT + 1e-6)));
     const keys = three.map((p) => p.join());
     if (keys[0] === keys[1] || keys[1] === keys[2] || keys[2] === keys[0]) continue;
     const [p, q, r] = three, u = q.map((v, i) => v - p[i]), w = r.map((v, i) => v - p[i]);
-    if (Math.hypot(u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]) < 1) continue;
+    if (Math.hypot(u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]) < 0.5) continue;
     keys.forEach((key, i) => {
       if (!seen.has(key)) {
         if (three[i].some((v) => !(Math.abs(v) < 32767))) throw new Error(`Point out of range: ${at[i]}`);
@@ -28,7 +29,7 @@ function weld({ model, mask, long, face }: Part, colors: string[]) {
     paint.push(colors.indexOf(plain) + (color.endsWith(WINDOWS) ? 128 : 0));
   }
   if (points.length / 3 > 65535) throw new Error("Too many points in a piece");
-  const head: Piece = { mask: mask.map((r) => r.map(([x, z]): P2 => [+x.toFixed(1), +z.toFixed(1)])), points: points.length / 3, triangles: paint.length, ...(long && { long }), ...(face !== undefined && { face }), ...(model.trees.length && { trees: model.trees.flatMap(([x, y, z, r]) => [Math.round(x), +y.toFixed(1), Math.round(z), Math.round(r * 10)]) }) };
+  const head: Piece = { mask: mask.map((r) => r.map(([x, z]): P2 => [+(x + 1e-6).toFixed(1), +(z + 1e-6).toFixed(1)])), points: points.length / 3, triangles: paint.length, ...(long && { long }), ...(face !== undefined && { face }), ...(model.trees.length && { trees: model.trees.flatMap(([x, y, z, r]) => [Math.round(x), +y.toFixed(1), Math.round(z), Math.round(r * 10)]) }) };
   return { head, body: Buffer.concat([Buffer.from(Int16Array.from(points).buffer), Buffer.from(Uint16Array.from(index).buffer), Buffer.from(paint)]) };
 }
 
