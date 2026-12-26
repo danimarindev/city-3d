@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
-import { readdir } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { onMap, SIZES } from "../src/lib/city-maker/area";
+import { landmarkList, MODELLED } from "../scripts/list-landmarks";
 import { landmarkFile } from "../src/lib/city-maker/landmark-files";
 import { GLASS, readIndex, unpack } from "../src/lib/city-maker/landmarks";
 
@@ -24,6 +25,12 @@ test("the index has safe, unique names and places on the map", () => {
 test("the folder holds the models of the index and nothing else", async () => {
   const expected = ["index.json", ...index.filter(({ drawn }) => drawn).map(({ id }) => `${id}.bin`)];
   assert.deepEqual((await readdir("public/projects/landmarks")).sort(), expected.sort());
+});
+
+test("LANDMARKS.md is up to date: run bun scripts/list-landmarks.ts", async () => {
+  const drawn = new Set(index.filter((l) => l.drawn).map(({ id }) => id));
+  assert.deepEqual([...MODELLED].filter((id) => !drawn.has(id)), []);
+  assert.equal(await readFile("LANDMARKS.md", "utf8"), landmarkList(index));
 });
 
 test("every model has the declared numbers, valid colours and triangles inside its points", async () => {

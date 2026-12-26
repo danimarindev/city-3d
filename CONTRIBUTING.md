@@ -9,7 +9,7 @@ Bug reports, fixes and ideas are welcome. You can write in English or Spanish.
 - **Small fixes:** open a pull request directly.
 - **New features, visual changes or new dependencies:** open an issue first, so we can agree on the approach before you spend time on it.
 - **Wrong or missing map data:** if a building or street is wrong in [OpenStreetMap](https://www.openstreetmap.org/), fix it there. Map tiles take some time to pick up the change.
-- **Landmarks:** the `.bin` models in `public/projects/landmarks` are prebuilt and the tool that generates them isn't in this repository. Open an issue instead of editing them.
+- **Landmarks:** the `.bin` models in `public/projects/landmarks` are prebuilt and the tool that generates them isn't in this repository. Open an issue instead of editing them. [LANDMARKS.md](LANDMARKS.md) says where each one comes from. It is written by `bun scripts/list-landmarks.ts`, so don't edit it by hand.
 
 ## Set up
 
@@ -23,6 +23,7 @@ Fork the repository, clone your fork and follow [Run locally](README.md#run-loca
 | `src/components/city-maker` | Interface: map picker, search, sharing and exports |
 | `src/lib/city-maker` | Map decoding, geometry, 3D scene and link previews |
 | `public/projects` | Landmark models, bundled map tiles and images |
+| `scripts` | Generator of the landmark list |
 | `tests` | Offline regression tests |
 
 Two parts of the code have to stay in step:
