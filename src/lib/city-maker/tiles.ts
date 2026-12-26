@@ -4,12 +4,12 @@ import type { Area } from "./area";
 import { boatsOf, type Boats } from "./boats";
 import { waterAt } from "./buildings";
 import { clip, slice } from "./clip";
-import { decksOf, inside, type Decks } from "./decks";
+import { decksOf, type Decks } from "./decks";
 import { overlapsLandmark } from "./landmark-mask";
 import { covered, type ReadLandmark, type Solid } from "./landmarks";
 import { markingsOf, type Markings } from "./markings";
 import { nameSports, SPORT } from "./pitches";
-import { between } from "./roofs";
+import { between, inside } from "./geometry";
 import { downloadCity, type Download, type ReadTile } from "./source";
 import { climateOf, type Climate } from "./trees";
 

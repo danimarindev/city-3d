@@ -1,5 +1,6 @@
 import { WATER } from "./buildings";
-import { deckAt, inside, RISE, THICK, type Decks } from "./decks";
+import { deckAt, RISE, THICK, type Decks } from "./decks";
+import { distance, inside } from "./geometry";
 import type { mesher } from "./mesh";
 import type { Pt } from "./tiles";
 
@@ -15,7 +16,7 @@ type Mesh = ReturnType<typeof mesher>;
 /** The side of a deck between two points, with its parapet standing on it. `toward` is a point of the deck. */
 function edge(mesh: Mesh, a: Pt, b: Pt, ya: number, yb: number, toward: Pt) {
   const mid: Pt = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-  const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  const l = distance(a, b);
   if (l < 0.05) return;
   let nx = -(b[1] - a[1]) / l, nz = (b[0] - a[0]) / l;
   if ((toward[0] - mid[0]) * nx + (toward[1] - mid[1]) * nz < 0) [nx, nz] = [-nx, -nz];
@@ -67,13 +68,13 @@ export function buildBridges(decks: Decks, props: Mesh, top: Mesh, wet: (p: Pt) 
   });
   decks.slabs.forEach((rings, n) => {
     // A hair above the spans, so that the two do not flicker.
-    top.roof(rings.map((pts) => ({ pts, wall: [], rim: [] })), RISE + 0.02, 0);
+    top.roof(rings, RISE + 0.02, 0);
     for (const ring of rings) {
       ring.forEach((a, i) => {
         const b = ring[(i + 1) % ring.length];
         const mid: Pt = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
         if (!wet(mid) || over(mid, decks.spans.length + n)) return;
-        const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, step: Pt = [(-(b[1] - a[1]) / l) * 0.3, ((b[0] - a[0]) / l) * 0.3];
+        const l = distance(a, b) || 1, step: Pt = [(-(b[1] - a[1]) / l) * 0.3, ((b[0] - a[0]) / l) * 0.3];
         const sign = inside([mid[0] + step[0], mid[1] + step[1]], rings[0]) ? 1 : -1;
         edge(props, a, b, RISE, RISE, [mid[0] + step[0] * sign, mid[1] + step[1] * sign]);
       });

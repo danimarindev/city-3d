@@ -1,13 +1,14 @@
 import { WATER, waterAt } from "./buildings";
 import { deckAt } from "./decks";
 import { dice } from "./dice";
+import { distance } from "./geometry";
 import { covered } from "./landmarks";
 import { mesher } from "./mesh";
 import type { CityData, Pt } from "./tiles";
 
 export type Boat = { x: number; z: number; dx: number; dz: number; length: number; width: number; paint: number };
 /** A boat going round a long oval: along `dx, dz` on one side and back on the other. `from`: metres gone at the start. */
-export type Cruise = Omit<Boat, "x" | "z"> & { x: number; z: number; half: number; turn: number; from: number };
+export type Cruise = Boat & { half: number; turn: number; from: number };
 export type Boats = { moored: Boat[]; cruising: Cruise[] };
 
 /** Metres a second. */
@@ -58,7 +59,7 @@ function harbour(city: CityData) {
   const open = (p: Pt) => wet(p) && !deck(p) && !taken(...p) && !built.has(key(...p));
   const free = ([x, z]: Pt, r: number) =>
     open([x, z]) && Array.from({ length: 8 }, (_, i) => i * (Math.PI / 4)).every((a) => open([x + Math.cos(a) * r, z + Math.sin(a) * r]));
-  return { wet, open, free, large };
+  return { wet, free, large };
 }
 
 /** Where a cruise is after `seconds`, and which way it looks. */
@@ -94,7 +95,7 @@ function moor(city: CityData, port: ReturnType<typeof harbour>, random: () => nu
     for (const { pts, rim } of rings) {
       let next = 8 + random() * 30;
       pts.forEach((a, i) => {
-        const b = pts[(i + 1) % pts.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        const b = pts[(i + 1) % pts.length], l = distance(a, b);
         if (rim[i] || l < 1) return;
         const dx = (b[0] - a[0]) / l, dz = (b[1] - a[1]) / l;
         for (; next < l; next += 24 + random() * 50) {
@@ -169,7 +170,7 @@ export function buildBoat(mesh: ReturnType<typeof mesher>, { x, z, dx, dz, lengt
       const b = ring[(i + 1) % ring.length];
       mesh.face([[a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], y1, b[1]], [a[0], y1, a[1]]], [middle[0], (y0 + y1) / 2, middle[1]], side);
     });
-    mesh.roof([{ pts: ring, wall: [], rim: [] }], y1, lid);
+    mesh.roof([ring], y1, lid);
   };
   const freeboard = WATER + Math.min(1.1, width * 0.3);
   // The bow is pointed. Seen from above, the ring turns the way earcut expects.

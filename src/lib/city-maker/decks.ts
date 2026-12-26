@@ -1,6 +1,7 @@
 import { waterAt } from "./buildings";
 import { clip, slice } from "./clip";
 import { WIDTH } from "./ground";
+import { distance, inside } from "./geometry";
 import { covered } from "./landmarks";
 import { offset } from "./offset";
 import type { CityData, Pt } from "./tiles";
@@ -32,7 +33,7 @@ function fine(pts: Pt[]) {
   return pts.flatMap((a, i): Pt[] => {
     const b = pts[i + 1];
     if (!b) return [a];
-    const parts = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / SAMPLE));
+    const parts = Math.max(1, Math.ceil(distance(a, b) / SAMPLE));
     return Array.from({ length: parts }, (_, k) => [a[0] + ((b[0] - a[0]) * k) / parts, a[1] + ((b[1] - a[1]) * k) / parts]);
   });
 }
@@ -57,7 +58,7 @@ export function decksOf(city: CityData): Decks {
   for (const { kind, pts, level } of city.lines) {
     const width = level > 0 ? deckWidth(kind) : 0;
     if (!width) continue;
-    for (const inside of slice(pts, square)) {
+    for (const piece of slice(pts, square)) {
       let run: { p: Pt; y: number; wet: boolean }[] = [];
       const close = () => {
         if (run.length > 1 && run.some((s) => s.wet)) {
@@ -69,7 +70,7 @@ export function decksOf(city: CityData): Decks {
         }
         run = [];
       };
-      for (const p of fine(inside)) {
+      for (const p of fine(piece)) {
         const y = taken(...p) ? 0 : height(p);
         if (y) run.push({ p, y, wet: wet(p) });
         else close();
@@ -83,15 +84,6 @@ export function decksOf(city: CityData): Decks {
     // Nothing left of the outline: it lay outside the model.
     .filter((rings) => rings.length);
   return { spans, slabs };
-}
-
-export function inside([x, z]: Pt, ring: Pt[]) {
-  let odd = false;
-  ring.forEach(([ax, az], i) => {
-    const [bx, bz] = ring[(i + 1) % ring.length];
-    if (az > z !== bz > z && x < ((bx - ax) * (z - az)) / (bz - az) + ax) odd = !odd;
-  });
-  return odd;
 }
 
 /** The deck at a point: its height, and whose it is. Pieces wait in squares, so that asking is cheap. */

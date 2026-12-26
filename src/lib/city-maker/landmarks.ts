@@ -1,8 +1,9 @@
+import { inside } from "./geometry";
 import { project, type Area } from "./area";
 import type { Pt } from "./tiles";
 
 /**
- * Monuments with a shape of their own, made beforehand by tools/landmarks. Each file holds some
+ * Prebuilt monuments from public/projects/landmarks. Each file holds one or more
  * pieces; a piece is a building that takes the place of those of the map under its `mask`.
  */
 export type Landmark = {
@@ -118,15 +119,7 @@ export function covered(solids: Solid[]) {
     return { ring, x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs) };
   });
   return (x: number, z: number) =>
-    masks.some(({ ring, x0, x1, z0, z1 }) => {
-      if (x < x0 || x > x1 || z < z0 || z > z1) return false;
-      let inside = false;
-      ring.forEach(([ax, az], i) => {
-        const [bx, bz] = ring[(i + 1) % ring.length];
-        if (az > z !== bz > z && x < ((bx - ax) * (z - az)) / (bz - az) + ax) inside = !inside;
-      });
-      return inside;
-    });
+    masks.some(({ ring, x0, x1, z0, z1 }) => x >= x0 && x <= x1 && z >= z0 && z <= z1 && inside([x, z], ring));
 }
 
 /** Tells the shader that a face is a pane by itself: see facade.ts. */

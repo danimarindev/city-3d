@@ -1,5 +1,6 @@
+import { between, distance } from "./geometry";
 import { mesher } from "./mesh";
-import { away, between, BLIND, flat, pitched } from "./roofs";
+import { BLIND, flat, pitched, windowStart } from "./roofs";
 import type { CityData, Pt } from "./tiles";
 
 /** Height of the water; the ground is at 0. */
@@ -31,7 +32,7 @@ function corners(pts: Pt[], beside: number[], most: number) {
   const out = pts.map((p, i) => ({ p, next: beside[i] ?? 0 }));
   for (let i = 0; i < out.length && out.length > 3; ) {
     const before = out.at(i - 1)!, a = before.p, { p, next } = out[i], b = out[(i + 1) % out.length].p;
-    const off = Math.abs((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])) / (away(a, b) || 1);
+    const off = Math.abs((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])) / (distance(a, b) || 1);
     if (off < most && !next && !before.next) {
       out.splice(i, 1);
       i = Math.max(0, i - 1);
@@ -64,10 +65,10 @@ export function buildingMesh(city: CityData) {
     // Every building starts its windows at another number, which is what tells them apart in facade.ts.
     const house = full < 5 || (slopes && full < 13.5 && eaves < top - 0.5);
     const storeys = Math.max(1, Math.round((eaves - base) / 3.3)), pitch = house ? 4.2 : 3.1;
-    let u = (Math.floor(seed * 9973) % 125) * 64 + 64;
+    let u = windowStart(seed);
     for (const { pts, wall, rim, beside: next } of outline) {
       pts.forEach((a, i) => {
-        const b = pts[(i + 1) % pts.length], l = away(a, b);
+        const b = pts[(i + 1) % pts.length], l = distance(a, b);
         if ((wall && !wall[i]) || l < 0.01) return;
         // Behind a neighbour that is taller, nobody sees it. Slopes and attics leave its corners up to 5 m lower.
         if (next[i] > eaves + 5) return;

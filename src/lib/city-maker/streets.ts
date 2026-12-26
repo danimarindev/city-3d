@@ -1,4 +1,5 @@
 import { dice } from "./dice";
+import { between, distance } from "./geometry";
 import { WIDTH } from "./ground";
 import { slice } from "./clip";
 import type { CityData, Line, Pt } from "./tiles";
@@ -33,8 +34,6 @@ export function pose({ x, z }: Pick<Trip, "x" | "z">, at: number) {
   return { x: along(x, at), z: along(z, at), dx: dx / l, dz: dz / l };
 }
 
-const distance = (a: Pt, b: Pt) => Math.hypot(b[0] - a[0], b[1] - a[1]);
-const between = (a: Pt, b: Pt, t: number): Pt => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
 const heading = (a: Pt, b: Pt) => Math.atan2(b[1] - a[1], b[0] - a[0]);
 /** How much a turn from one heading to another bends, whichever the side. */
 const bend = (from: number, to: number) => Math.abs(Math.atan2(Math.sin(to - from), Math.cos(to - from)));

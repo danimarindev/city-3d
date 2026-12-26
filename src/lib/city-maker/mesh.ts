@@ -1,5 +1,5 @@
 import { Earcut } from "three/src/extras/Earcut.js";
-import type { Ring } from "./tiles";
+import type { Pt } from "./tiles";
 
 /**
  * Collects quads and triangles into one mesh. `tags` says which part of the palette paints a vertex;
@@ -43,10 +43,10 @@ export function mesher() {
       for (const c of out ? corners : [...corners].reverse()) push(c[0], c[1], c[2], n, tag);
       for (let i = 2; i < corners.length; i++) index.push(first, first + i - 1, first + i);
     },
-    roof(rings: Ring[], y: number, tag: number) {
+    roof(rings: Pt[][], y: number, tag: number) {
       const flat: number[] = [], holes: number[] = [];
       const first = tags.length;
-      for (const { pts } of rings) {
+      for (const pts of rings) {
         if (flat.length) holes.push(flat.length / 2);
         for (const [x, z] of pts) {
           flat.push(x, z);
