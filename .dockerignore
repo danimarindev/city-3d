@@ -1,0 +1,14 @@
+.git
+.github
+.claude
+node_modules
+.next
+.env*
+*.pem
+*.key
+.npmrc
+*.log
+.DS_Store
+Dockerfile
+.dockerignore
+tests

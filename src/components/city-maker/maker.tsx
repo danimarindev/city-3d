@@ -483,7 +483,7 @@ export function CityMaker({ initial, base }: { initial: Area; base: DrawnBase })
         <a href="https://docs.overturemaps.org/attribution/">Overture Maps Foundation</a>,{" "}
         <a href="https://openmaptiles.org">OpenMapTiles</a>, <a href="https://openfreemap.org">OpenFreeMap</a>,{" "}
         <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md">Mapzen Terrain Tiles</a>. Building heights
-        missing from the map are estimated; trees are illustrative.{" "}
+        missing from the map are estimated; trees are illustrative. <a href="/privacidad">Privacy</a>{" "}
         {GTM_ID && <AnalyticsChoice />}
       </footer>
 
