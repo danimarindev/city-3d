@@ -39,7 +39,7 @@ async function draw(area: Area) {
     // The race also covers what the signal does not reach.
     const [city, terrain] = await Promise.all([
       Promise.race([loadCity(area, AbortSignal.timeout(TILES_MS), landmarkFile, tileFile), late(TILES_MS, "Map data")]),
-      fetchTerrain(area, 128, AbortSignal.timeout(3000), tilePixels).catch(() => undefined),
+      fetchTerrain(area, 128, AbortSignal.timeout(TILES_MS), tilePixels).catch(() => undefined),
     ]);
     if (terrain) applyTerrain(city, terrain);
     return { jpg: await renderCard(city, area), flat: !terrain };

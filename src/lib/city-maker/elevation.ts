@@ -1,42 +1,48 @@
 import { mercator, worldSide, type Area } from "./area";
 import { fetchWithin } from "./request";
 
-const EDGE = 256;
+/** `edge`: pixels per side. `wait`: milliseconds without an answer before giving up. */
+type Source = { credit: string; edge: number; wait: number; url: (zoom: number, x: number, y: number) => string };
+/** National surveys, far sharper in towns. It answers 404 where it only has a coarse world model. */
+const MAPTERHORN: Source = { credit: "Mapterhorn", edge: 512, wait: 2500, url: (zoom, x, y) => `https://tiles.mapterhorn.com/${zoom}/${x}/${y}.webp` };
+/** The whole world, for the places that the other one lacks. */
+const MAPZEN: Source = { credit: "Mapzen Terrain Tiles", edge: 256, wait: 4500, url: (zoom, x, y) => `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${zoom}/${x}/${y}.png` };
 const cache = new Map<string, Float32Array>();
 
 export type DecodeTile = (bytes: Uint8Array<ArrayBuffer>, edge: number) => Promise<Uint8Array | Uint8ClampedArray>;
 
-const canvasPixels: DecodeTile = async (bytes) => {
-  const image = await createImageBitmap(new Blob([bytes], { type: "image/png" }), { colorSpaceConversion: "none" });
+const canvasPixels: DecodeTile = async (bytes, edge) => {
+  const type = bytes[0] === 0x89 ? "image/png" : "image/webp";
+  const image = await createImageBitmap(new Blob([bytes], { type }), { colorSpaceConversion: "none" });
   try {
-    if (image.width !== EDGE || image.height !== EDGE) throw new Error("Invalid Terrarium tile");
-    const canvas = typeof OffscreenCanvas === "undefined" ? document.createElement("canvas") : new OffscreenCanvas(EDGE, EDGE);
-    canvas.width = canvas.height = EDGE;
+    if (image.width !== edge || image.height !== edge) throw new Error("Invalid Terrarium tile");
+    const canvas = typeof OffscreenCanvas === "undefined" ? document.createElement("canvas") : new OffscreenCanvas(edge, edge);
+    canvas.width = canvas.height = edge;
     const ctx = canvas.getContext("2d", { willReadFrequently: true }) as CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
     ctx.drawImage(image, 0, 0);
-    return ctx.getImageData(0, 0, EDGE, EDGE).data;
+    return ctx.getImageData(0, 0, edge, edge).data;
   } finally {
     image.close();
   }
 };
 
-/** One decoded tile is 256 KiB. Keep a few recent squares across worker lifetimes. */
-async function tile(url: string, signal: AbortSignal, decode: DecodeTile) {
+/** One decoded tile is up to 1 MiB. Keep a few recent squares across worker lifetimes. */
+async function tile(url: string, { edge, wait }: Source, signal: AbortSignal, decode: DecodeTile) {
   const cached = cache.get(url);
   if (cached) return cached;
-  const bytes = await fetchWithin(url, 4500, signal);
-  const rgba = await decode(bytes, EDGE);
+  const bytes = await fetchWithin(url, wait, signal);
+  const rgba = await decode(bytes, edge);
   signal.throwIfAborted();
-  const metres = new Float32Array(EDGE * EDGE);
+  const metres = new Float32Array(edge * edge);
   for (let i = 0, p = 0; i < metres.length; i++, p += 4) {
     metres[i] = rgba[p] * 256 + rgba[p + 1] + rgba[p + 2] / 256 - 32768;
   }
   cache.set(url, metres);
-  if (cache.size > 16) cache.delete(cache.keys().next().value!);
+  if (cache.size > 8) cache.delete(cache.keys().next().value!);
   return metres;
 }
 
-export type Terrain = { segments: number; heights: Float32Array<ArrayBuffer>; minElevation: number; relief: number };
+export type Terrain = { segments: number; heights: Float32Array<ArrayBuffer>; minElevation: number; relief: number; credit?: string };
 
 /** A one-pixel Gaussian on the joined DEM, then bilinear sampling at the mesh vertices. */
 export function heightfield(pixels: Float32Array, width: number, x0: number, z0: number, span: number, segments: number): Terrain {
@@ -78,39 +84,46 @@ export function heightfield(pixels: Float32Array, width: number, x0: number, z0:
 }
 
 /** The first page can start these downloads while the 3D code loads. */
-export function terrainTiles(area: Area) {
+export function terrainTiles(area: Area, { edge, url }: Source = MAPTERHORN) {
   const side = worldSide(area.lat);
   let zoom = area.size >= 1600 ? 13 : 14;
   // Keep even high-latitude squares within two tiles per axis, including the filter halo.
   while (area.size * 2 ** zoom / side > 0.97) zoom--;
-  const n = 2 ** zoom, span = area.size * n * EDGE / side;
-  const [west, north] = mercator(area).map((v) => v * n * EDGE - 0.5 - span / 2);
+  // The same metres per pixel from both: larger tiles come from further up.
+  zoom -= Math.log2(edge / 256);
+  const n = 2 ** zoom, span = area.size * n * edge / side;
+  const [west, north] = mercator(area).map((v) => v * n * edge - 0.5 - span / 2);
   const left = Math.floor(west) - 2, top = Math.floor(north) - 2, width = Math.ceil(span) + 6;
   const tiles = [];
-  for (let y = Math.floor(top / EDGE); y * EDGE < top + width; y++) {
-    for (let x = Math.floor(left / EDGE); x * EDGE < left + width; x++) {
-      const url = `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${zoom}/${(x + n) % n}/${y}.png`;
-      tiles.push({ url, ox: x * EDGE - left, oz: y * EDGE - top });
+  for (let y = Math.floor(top / edge); y * edge < top + width; y++) {
+    for (let x = Math.floor(left / edge); x * edge < left + width; x++) {
+      tiles.push({ url: url(zoom, (x + n) % n, y), ox: x * edge - left, oz: y * edge - top });
     }
   }
   return { tiles, width, x0: west - left, z0: north - top, span };
 }
 
+async function terrainFrom(source: Source, area: Area, segments: number, signal: AbortSignal, decode: DecodeTile): Promise<Terrain> {
+  const { edge, credit } = source, { tiles, width, x0, z0, span } = terrainTiles(area, source);
+  const pixels = new Float32Array(width ** 2);
+  await Promise.all(tiles.map(async ({ url, ox, oz }) => {
+    const values = await tile(url, source, signal, decode);
+    const start = Math.max(0, -ox), end = Math.min(edge, width - ox);
+    for (let row = Math.max(0, -oz); row < Math.min(edge, width - oz); row++) {
+      pixels.set(values.subarray(row * edge + start, row * edge + end), (row + oz) * width + ox + start);
+    }
+  }));
+  return { ...heightfield(pixels, width, x0, z0, span, segments), credit };
+}
+
+/** The whole square comes from one source: two of them, or a missing tile, would leave a cliff at the joint. */
 export async function fetchTerrain(area: Area, segments: number, signal: AbortSignal, decode = canvasPixels) {
-  try {
-    const { tiles, width, x0, z0, span } = terrainTiles(area);
-    const pixels = new Float32Array(width ** 2);
-    await Promise.all(tiles.map(async ({ url, ox, oz }) => {
-      const values = await tile(url, signal, decode);
-      const start = Math.max(0, -ox), end = Math.min(EDGE, width - ox);
-      for (let row = Math.max(0, -oz); row < Math.min(EDGE, width - oz); row++) {
-        pixels.set(values.subarray(row * EDGE + start, row * EDGE + end), (row + oz) * width + ox + start);
-      }
-    }));
-    return heightfield(pixels, width, x0, z0, span, segments);
-  } catch {
-    // A partial map would leave a cliff at the missing tile.
-    signal.throwIfAborted();
-    return undefined;
+  for (const source of [MAPTERHORN, MAPZEN]) {
+    try {
+      return await terrainFrom(source, area, segments, signal, decode);
+    } catch {
+      signal.throwIfAborted();
+    }
   }
+  return undefined;
 }

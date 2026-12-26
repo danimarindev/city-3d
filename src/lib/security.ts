@@ -22,7 +22,7 @@ export function contentSecurityPolicy(nonce: string, { analytics = false, dev = 
     "style-src 'self' 'unsafe-inline'",
     `img-src 'self' blob: data: ${MAPS}${google}`,
     "font-src 'self'",
-    `connect-src 'self' blob: ${MAPS} https://photon.komoot.io https://s3.amazonaws.com/elevation-tiles-prod/${google}`,
+    `connect-src 'self' blob: ${MAPS} https://photon.komoot.io https://tiles.mapterhorn.com https://s3.amazonaws.com/elevation-tiles-prod/${google}`,
     "worker-src 'self' blob:",
     // The noscript frame of Tag Manager is not used, and nothing else is embedded.
     "frame-src 'none'",
