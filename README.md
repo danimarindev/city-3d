@@ -61,6 +61,10 @@ Next.js, React and TypeScript power the app. MapLibre GL handles map selection. 
 
 The interactive scene, saved PNG, GLB and link previews use the same terrain. A software renderer draws the previews on the server, with Sharp decoding the elevation tiles and encoding the JPEG. A preview drawn without elevation is cached for only a minute, so a later visit can pick up the terrain.
 
+### Landmarks
+
+Some of the most famous landmarks, such as the Eiffel Tower, the Colosseum and the Sydney Opera House, are modelled in code by this project. The other landmark models are built from OpenStreetMap data. [LANDMARKS.md](LANDMARKS.md) lists them all and says which is which.
+
 ## Contributing
 
 Bug reports and pull requests are welcome. Read the [contributing guide](CONTRIBUTING.md) first.
