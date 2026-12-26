@@ -62,6 +62,18 @@ function matchMonuments(all: Landmark[], query: string): Landmark[] {
     .map(({ l }) => l);
 }
 
+/**
+ * A city of the list, for when the search does not know its Spanish name: "Nueva York" only gives villages.
+ * It is centred on the monument with the least distance to the others, and needs three of them to be sure of the place.
+ */
+function cityOf(sights: Landmark[]): Hit | undefined {
+  const around = (l: Landmark) => sights.filter((o) => near(l, o, 30));
+  const far = (l: Landmark) => around(l).reduce((sum, o) => sum + Math.hypot(...project(l, o)), 0);
+  const [middle] = sights.filter((l) => around(l).length > 2)
+    .sort((a, b) => around(b).length - around(a).length || far(a) - far(b));
+  return middle && { id: `city-${middle.id}`, name: middle.city, detail: "City", lat: middle.lat, lon: middle.lon };
+}
+
 export async function searchPlaces(query: string, signal: AbortSignal): Promise<Hit[]> {
   signal.throwIfAborted();
   const control = new AbortController();
@@ -71,20 +83,20 @@ export async function searchPlaces(query: string, signal: AbortSignal): Promise<
   try {
     const all = allMonuments();
     const local = all.then((list) => matchMonuments(list, query));
-    const places = searchTowns(query, control.signal).catch(async (error) => {
-      if ((await local).length) return [];
-      throw error;
-    });
-    const known = await local;
-    // With a landmark in hand there is no need to wait for a search that is down. A slow phone still
-    // needs its time: without the towns, "Girona" would only offer the cathedral.
-    if (known.length) timer = setTimeout(stop, 2500);
-    const found = await places;
-    signal.throwIfAborted();
     const same = (name: string) => plain(name) === plain(query);
     // The list has the cities in Spanish: "Londres" is London before the villages that have that name.
-    const sights = (await all).filter((l) => same(l.city));
-    const home = found.find((p) => p.type === "city" && sights.some((l) => near(p, l, 30)));
+    const namesakes = all.then((list) => list.filter((l) => same(l.city)));
+    const places = searchTowns(query, control.signal).catch(async (error) => {
+      if ((await local).length || cityOf(await namesakes)) return [];
+      throw error;
+    });
+    const known = await local, sights = await namesakes, city = cityOf(sights);
+    // With a landmark in hand there is no need to wait for a search that is down. A slow phone still
+    // needs its time: without the towns, "Girona" would only offer the cathedral.
+    if (known.length || city) timer = setTimeout(stop, 2500);
+    const found = await places;
+    signal.throwIfAborted();
+    const home: Town | undefined = found.find((p) => p.type === "city" && sights.some((l) => near(p, l, 30))) ?? city;
     const rest = (home ? [home, ...found.filter((p) => p !== home)] : found)
       // The map also has the monuments of the list.
       .filter((p) => !known.some((l) => [l.name, l.spanish].some((n) => plain(n) === plain(p.name)) && near(p, l, 1)));

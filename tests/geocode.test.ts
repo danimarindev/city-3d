@@ -10,6 +10,8 @@ const index = [["eiffel-tower", "Eiffel Tower", "Torre Eiffel", "Paris", 48.8582
   ["notre-dame-de-paris", "Notre-Dame de Paris", "Catedral de Notre-Dame", "Paris", 48.853, 2.3499, 400, 1],
   ["sagrada-familia", "Sagrada Família", "Sagrada Familia", "Barcelona", 41.4036, 2.1744, 400, 1],
   ["st-patrick-s-cathedral", "St. Patrick's Cathedral", "Catedral de San Patricio", "Nueva York", 40.7585, -73.976, 400, 1],
+  ["times-square", "Times Square", "Times Square", "Nueva York", 40.7575, -73.9858, 600, 1],
+  ["brooklyn-bridge", "Brooklyn Bridge", "Puente de Brooklyn", "Nueva York", 40.7059, -73.9966, 1000, 1],
   ["tower-of-pisa", "Leaning Tower of Pisa", "Torre de Pisa", "Pisa", 43.723, 10.3966, 250, 1],
   ["anitkabir", "Anıtkabir", "Anıtkabir", "Ankara", 39.925, 32.8369, 600, 1],
   ["roman-forum", "Roman Forum", "Foro Romano", "Roma", 41.8925, 12.4853, 600, 1],
@@ -70,6 +72,14 @@ test("a city by its Spanish name goes before villages and monuments", async () =
     feature(12.48, 41.89, { name: "Rome", type: "city", country: "Italy" }),
   ]), () => search("roma"));
   assert.deepEqual([hit.name, next.id], ["Rome", "roman-forum"]);
+});
+
+test("a city that the search does not know in Spanish comes from the list of landmarks", async () => {
+  const village = feature(-87.353, 14.806, { name: "Nueva York", type: "district", country: "Honduras" });
+  for (const features of [undefined, [village]]) {
+    const [hit] = await withFetch(answers(features), () => search("nueva york"));
+    assert.deepEqual([hit.name, hit.detail, hit.lat], ["Nueva York", "City", 40.7575]);
+  }
 });
 
 test("the city goes before the province of the same name", async () => {
