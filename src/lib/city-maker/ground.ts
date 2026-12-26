@@ -1,3 +1,4 @@
+import { elevationOf } from "./terrain";
 import { dice } from "./dice";
 import { covered } from "./landmarks";
 import type { Look } from "./looks";
@@ -26,7 +27,7 @@ const ZONES: [keyof Look["zones"], Set<string>][] = [
 const GREEN = new Set(["grass", "wood", "cemetery", "zoo", "farmland", "wetland"]);
 
 function painter(canvas: HTMLCanvasElement | OffscreenCanvas, size: number, read = false) {
-  const ctx = canvas.getContext("2d", { willReadFrequently: read })!;
+  const ctx = canvas.getContext("2d", { willReadFrequently: read }) as Ctx;
   const scale = canvas.width / size;
   ctx.setTransform(scale, 0, 0, scale, canvas.width / 2, canvas.height / 2);
   ctx.lineJoin = "round";
@@ -148,10 +149,10 @@ function lightStreets(ctx: Ctx, city: CityData, rgb: string) {
   ctx.globalCompositeOperation = "source-over";
 }
 
-/** Which stretches of the four edges are land, to close the slab under them. */
-export function landRuns({ size, water }: CityData) {
+/** Split the model perimeter into land and water, counting overlapping polygons only once. */
+export function perimeterRuns({ size, water }: CityData) {
   const half = size / 2;
-  const runs: { side: "n" | "s" | "w" | "e"; from: number; to: number }[] = [];
+  const runs: { side: "n" | "s" | "w" | "e"; from: number; to: number; water: boolean }[] = [];
   for (const side of ["n", "s", "w", "e"] as const) {
     const along = side === "n" || side === "s" ? 0 : 1, at = side === "n" || side === "w" ? -half : half;
     // Water runs one way along an edge, and the holes in it the other: where they add up to zero, it is land.
@@ -166,7 +167,7 @@ export function landRuns({ size, water }: CityData) {
     turns.sort((a, b) => a[0] - b[0]);
     let from = -half, wet = 0;
     for (const [to, change] of turns) {
-      if (!wet && to - from > 0.01) runs.push({ side, from, to });
+      if (to - from > 0.001) runs.push({ side, from, to, water: wet !== 0 });
       wet += change;
       from = to;
     }
@@ -199,7 +200,7 @@ export const MASK = 512;
 export function plantTrees(city: CityData, max: number, canvas: HTMLCanvasElement | OffscreenCanvas = document.createElement("canvas")) {
   canvas.width = canvas.height = MASK;
   paintMask(canvas, city);
-  return scatter(canvas.getContext("2d")!.getImageData(0, 0, MASK, MASK).data, 4, city, max);
+  return scatter((canvas.getContext("2d") as Ctx).getImageData(0, 0, MASK, MASK).data, 4, city, max);
 }
 
 /** Where trees may grow, in green: the brighter, the denser. Buildings are red. */
@@ -243,7 +244,10 @@ export function scatter(data: ArrayLike<number>, channels: number, city: CityDat
   // Thin out evenly rather than leaving one side bare.
   const keep = Math.min(1, max / Math.max(1, trees.length));
   const wood = city.landmarks.flatMap((l) => l.trees ?? []).map((t): Tree => ({ ...t, turn: random() * 6.3, kind: kindAt(city.climate, t.x, t.z) }));
-  return [...trees.filter((_, i) => Math.floor(i * keep) !== Math.floor((i - 1) * keep) || i === 0), ...wood];
+  const getElevation = elevationOf(city);
+  const planted = [...trees.filter((_, i) => Math.floor(i * keep) !== Math.floor((i - 1) * keep) || i === 0), ...wood];
+  for (const t of planted) t.y = (t.y ?? 0) + getElevation(t.x, t.z);
+  return planted;
 }
 
 /** Street lamps: one every 34 m, on alternate kerbs. */

@@ -10,7 +10,7 @@ test("shared links and cards preserve locations up to the Mercator limit", () =>
       const shared = parseArea(new URLSearchParams(areaQuery(area)));
       assert.deepEqual(shared, { ...area, lat: Number(lat.toFixed(5)) });
       const file = decodeURIComponent(cardPath(shared).split("/").pop()!);
-      assert.deepEqual(parseCard(file), { ...area, lat: Number(lat.toFixed(4)) });
+      assert.deepEqual(parseCard(file), shared);
     }
   }
 });

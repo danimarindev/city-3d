@@ -190,7 +190,7 @@ export function CityMaker({ initial, base }: { initial: Area; base: DrawnBase })
       }
       shown.current = area;
       setPainted(area.look);
-      setStatus(model.city.blocks.length || model.marks.tags.length ? "ready" : "empty");
+      setStatus(model.city.terrain || model.city.blocks.length || model.marks.tags.length ? "ready" : "empty");
     } catch (error) {
       if (control.signal.aborted) return;
       control.abort();
@@ -481,7 +481,8 @@ export function CityMaker({ initial, base }: { initial: Area; base: DrawnBase })
         By <a href="https://danimarin.dev/?lang=en">Dani Marín</a>. Data ©{" "}
         <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>,{" "}
         <a href="https://docs.overturemaps.org/attribution/">Overture Maps Foundation</a>,{" "}
-        <a href="https://openmaptiles.org">OpenMapTiles</a>, <a href="https://openfreemap.org">OpenFreeMap</a>. Heights
+        <a href="https://openmaptiles.org">OpenMapTiles</a>, <a href="https://openfreemap.org">OpenFreeMap</a>,{" "}
+        <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md">Mapzen Terrain Tiles</a>. Building heights
         missing from the map are estimated; trees are illustrative.{" "}
         {GTM_ID && <AnalyticsChoice />}
       </footer>

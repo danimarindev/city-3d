@@ -1,5 +1,5 @@
 import type { Vector3 } from "three";
-import { banksOf } from "./banks";
+import { elevationOf } from "./terrain";
 import { fillTriangles } from "./card-raster";
 import { lampSpots } from "./ground";
 import type { MeshData } from "./mesh";
@@ -50,11 +50,18 @@ function blur(map: Float32Array, sigma: number, side = SIDE) {
 }
 
 /** It stops now and then, for the server to answer others. The page runs it in one go: see `atOnce`. */
-export function* shadeOf(city: CityData, solids: MeshData[], trees: Tree[]) {
+export function* shadeOf(city: CityData, solids: MeshData[], trees: Tree[], shoresAt: Float32Array) {
   const { size } = city, span = size * PLINTH, scale = SIDE / span, middle = SIDE / 2;
 
   // The heights: only what faces up matters.
   const heights = new Float32Array(SIDE * SIDE), points: number[] = [];
+  if (city.terrain) {
+    const getElevation = elevationOf(city);
+    for (let i = 0; i < heights.length; i++) {
+      const x = (i % SIDE + 0.5 - middle) / scale, z = (Math.floor(i / SIDE) + 0.5 - middle) / scale;
+      if (Math.max(Math.abs(x), Math.abs(z)) <= size / 2) heights[i] = getElevation(x, z);
+    }
+  }
   for (const { position, normal, index, tags } of solids) {
     for (let i = 0; i < (index?.length ?? tags.length); i += 3) {
       if (normal[(index?.[i] ?? i) * 3 + 1] < 0.2) continue;
@@ -103,7 +110,7 @@ export function* shadeOf(city: CityData, solids: MeshData[], trees: Tree[]) {
   }
   const glow = blur(spots, soft);
   yield;
-  const { position } = banksOf(city).crust, edge = size / 2 - 0.1;
+  const position = shoresAt, edge = size / 2 - 0.1;
   for (let i = 0; i < position.length; i += 12) {
     // Four corners a wall: the first is at one end and the third at the other.
     const [ax, az, bx, bz] = [position[i], position[i + 2], position[i + 6], position[i + 8]];

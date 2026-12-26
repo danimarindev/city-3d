@@ -2,7 +2,9 @@ import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { areaQuery, coordinates, sameSquare, type Area } from "./area";
 import { blankSheet, emptyModel, emptyShadow } from "./arrival";
-import { banksOf } from "./banks";
+import { exposedRock, surfaceOf } from "./surface";
+import { BANK, elevationOf } from "./terrain";
+import { SLAB } from "./banks";
 import { WATER } from "./buildings";
 import { deckAt } from "./decks";
 import { drivesOnLeft } from "./driving-side";
@@ -50,10 +52,10 @@ function disposeAll(root: T.Object3D) {
 }
 
 /** The city as an architect's model: buildings, ground and water on a lettered plinth. */
-function buildModel({ city, shell, marks, props, deck, trees: planted, shade: shaded }: Model, area: Area, shared: Uniforms, detail: number) {
+function buildModel({ city, shell, marks, props, deck, banks, trees: planted, shade: shaded }: Model, area: Area, shared: Uniforms, detail: number) {
   const group = new T.Group();
   // Kept in the exported file: the data licence (ODbL) asks for it.
-  group.userData = { attribution: CREDIT, source: "https://projects.danimarin.dev/city" };
+  group.userData = { attribution: city.terrain ? CREDIT + ", Mapzen Terrain Tiles" : CREDIT, source: "https://projects.danimarin.dev/city" };
   const add = (name: string, geometry: T.BufferGeometry, material: T.Material, cast = true) => {
     const mesh = new T.Mesh(geometry, material);
     mesh.name = name;
@@ -87,19 +89,28 @@ function buildModel({ city, shell, marks, props, deck, trees: planted, shade: sh
   const map = new T.CanvasTexture(canvas);
   map.colorSpace = T.SRGBColorSpace;
   map.anisotropy = 8;
-  const surface = grounded(new T.MeshStandardMaterial({ map, emissiveMap: map, roughness: 0.95, alphaTest: 0.5 }), shared);
-  add("ground", new T.PlaneGeometry(city.size, city.size).rotateX(-Math.PI / 2), surface);
-  if (deck.tags.length) add("bridges", geometryOf(deck), surface);
-  const sea = grounded(new T.MeshStandardMaterial({ roughness: 0.22 }), shared, true);
-  add("water", new T.PlaneGeometry(city.size, city.size).rotateX(-Math.PI / 2).translate(0, WATER, 0), sea, false);
-
-  const banks = banksOf(city);
+  // Streets, paths and parks share the UVs of every triangle, with no second layer to flicker.
+  const surface = grounded(new T.MeshStandardMaterial({ map, emissiveMap: map, vertexColors: true, roughness: 0.95, alphaTest: 0.5 }), shared);
+  const ground = surfaceOf(city), positions = ground.attributes.position;
+  const slopes = new T.BufferAttribute(new Float32Array(positions.count * 3), 3);
+  ground.setAttribute("color", slopes);
+  add("ground", ground, surface);
+  if (deck.tags.length) {
+    const bridges = geometryOf(deck);
+    bridges.attributes.color.array.fill(1);
+    bridges.computeVertexNormals();
+    add("bridges", bridges, surface);
+  }
+  const sea = banks.water.tags.length ? grounded(new T.MeshStandardMaterial({ roughness: 0.22 }), shared, true) : undefined;
+  if (sea) add("water", geometryOf(banks.water, false), sea, false);
   const soil = solid(), crust = solid();
   // Many buildings rise straight from a canal: their walls win over the bank behind.
   for (const m of [soil, crust]) Object.assign(m, { polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2 });
-  add("banks", geometryOf(banks.earth), soil);
-  add("crust", geometryOf(banks.crust), crust);
-  const thick = city.size * 0.012, tall = city.size * 0.055, side = city.size * 1.035, depth = WATER - 0.15;
+  add("banks", geometryOf(banks.earth, false), soil);
+  const rim = geometryOf(banks.crust, false);
+  add("crust", rim, crust);
+  const relief = group.children.slice();
+  const thick = city.size * 0.012, tall = city.size * 0.055, side = city.size * 1.035, depth = SLAB;
   add("soil", new T.BoxGeometry(city.size, thick, city.size).translate(0, depth - thick / 2, 0), soil);
 
   const label = document.createElement("canvas");
@@ -131,7 +142,13 @@ function buildModel({ city, shell, marks, props, deck, trees: planted, shade: sh
     surface.emissiveIntensity = look.glow * 0.4;
     front.emissive.set("#fff");
     front.emissiveIntensity = look.glow;
-    sea.color.set(look.water);
+    sea?.color.set(look.water);
+    for (let i = 0; i < slopes.count; i++) {
+      const up = ground.attributes.normal.getY(i);
+      const rock = exposedRock(up, look.snow);
+      slopes.setXYZ(i, 1 - rock * 0.68, 1 - rock * 0.65, 1 - rock * 0.6);
+    }
+    slopes.needsUpdate = true;
     soil.color.set(look.soil);
     crust.color.set(look.land);
     plain.color.set(look.plinth);
@@ -191,17 +208,24 @@ function buildModel({ city, shell, marks, props, deck, trees: planted, shade: sh
   const sketch = new T.Group();
   const draft = (on: boolean) => {
     if (on && !sketch.children.length) {
-      const lines = outlines(shell, city.size, { side, top: depth - thick, bottom });
+      const lines = outlines(shell, rim.attributes.position.array, { side, top: depth - thick, bottom });
       const pen = rising(new T.LineBasicMaterial({ color: "#ffffff", transparent: true, opacity: INK }), shared);
       sketch.add(new T.LineSegments(new T.BufferGeometry().setAttribute("position", new T.BufferAttribute(lines, 3)), pen));
     }
     sketch.visible = on;
   };
-  const shade = shaded ?? atOnce(shadeOf(city, [shell, marks], trees));
+  const shade = shaded ?? atOnce(shadeOf(city, [shell, marks], trees, banks.crust.position));
   const shades = new T.DataTexture(shade.cells, shade.side, shade.side);
   shades.magFilter = shades.minFilter = T.LinearFilter;
   shades.needsUpdate = true;
-  return { group, paint, floor: bottom, shade, shades, sketch, draft };
+  // Vertex shaders use local height above the street for growth and night lighting.
+  const width = (city.terrain?.segments ?? 0) + 1;
+  const levels = new Uint16Array(width * width);
+  city.terrain?.heights.forEach((y, i) => levels[i] = T.DataUtils.toHalfFloat(y));
+  const terrain = new T.DataTexture(levels, width, width, T.RedFormat, T.HalfFloatType);
+  terrain.magFilter = terrain.minFilter = T.LinearFilter;
+  terrain.needsUpdate = true;
+  return { group, paint, floor: bottom, shade, shades, terrain, sketch, draft, relief, positions: positions.array };
 }
 
 const ease = (t: number) => (t < 0.5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2);
@@ -229,6 +253,7 @@ function discard({ kit, shadow }: Staged) {
   disposeAll(kit.group);
   disposeAll(kit.sketch);
   kit.shades.dispose();
+  kit.terrain.dispose();
   shadow?.dispose();
 }
 /** Pixels around the model, on each side of the screen. */
@@ -388,14 +413,16 @@ export function createCityScene(
     (scene.background as T.Color).set(look.sky);
     sun.color.set(look.sun.color);
     sun.intensity = look.sun.power;
-    sun.position.copy(towardsSun(look, turn)).multiplyScalar(size * 2);
+    const rise = stage!.city.terrain?.relief ?? 0;
+    sun.target.position.y = rise / 2;
+    sun.position.copy(towardsSun(look, turn)).multiplyScalar(size * 2 + rise).add(sun.target.position);
     const box = sun.shadow.camera;
-    box.left = box.bottom = -size * 0.75;
-    box.right = box.top = size * 0.75;
+    box.left = box.bottom = -Math.hypot(size * 0.75, rise / 2);
+    box.right = box.top = -box.left;
     box.near = size * 0.5;
-    box.far = size * 4;
+    box.far = size * 4 + rise * 2;
     box.updateProjectionMatrix();
-    const texel = (1.5 * size) / sun.shadow.mapSize.x;
+    const texel = (2 * box.right) / sun.shadow.mapSize.x;
     sun.shadow.normalBias = texel;
     sun.shadow.bias = -texel / (box.far - box.near);
     sun.shadow.radius = 0.7;
@@ -445,7 +472,8 @@ export function createCityScene(
       const step = plan.next();
       if (!step.done) continue;
       plan = undefined;
-      cars.follow(step.value, deckAt(stage!.city.decks));
+      const city = stage!.city, deck = deckAt(city.decks), ground = elevationOf(city);
+      cars.follow(step.value, (p) => deck(p) + ground(...p));
       driving = 0;
       cars.draw(clock, still ? 1 : 0);
       dirty = true;
@@ -456,10 +484,18 @@ export function createCityScene(
     shared.uGrow.value = share;
     sheet.mesh.visible = share < 0.64;
     const height = Math.max(0.001, ease(T.MathUtils.clamp((share - 0.3) / 0.6, 0, 1)));
-    boats.group.scale.y = height;
+    // Raise the relief as one solid from the slab. The plinth and lettering stay fixed.
+    const lift = stage?.city.terrain ? Math.max(0.001, ease(Math.min(1, share / 0.55))) : 1;
+    for (const mesh of stage?.kit.relief ?? []) {
+      mesh.scale.y = lift;
+      mesh.position.y = SLAB * (1 - lift);
+    }
+    boats.group.scale.y = lift * height;
+    boats.group.position.y = SLAB * (1 - lift);
     // The ink of a drawing goes too: plans of two cities would change places at once.
-    for (const { material } of (stage?.kit.sketch.children ?? []) as T.LineSegments[]) (material as T.Material).opacity = INK * Math.min(1, share * 5);
-    for (const name of ["props", "bridges"]) stage?.kit.group.getObjectByName(name)?.scale.setY(height);
+    const ink = stage?.city.terrain ? T.MathUtils.smoothstep(share, 0.55, 0.75) : Math.min(1, share * 5);
+    for (const { material } of (stage?.kit.sketch.children ?? []) as T.LineSegments[]) (material as T.Material).opacity = INK * ink;
+    for (const name of ["props", "bridges"]) stage?.kit.group.getObjectByName(name)?.scale.setY(height * lift);
     renderer.shadowMap.needsUpdate = true;
     dirty = true;
   };
@@ -539,13 +575,15 @@ export function createCityScene(
     home = empty ? waitingView(size) : openingView(city);
     plan = empty ? undefined : planTraffic(city, Math.min(MOST_CARS, size / 4), drivesOnLeft(area));
     cars.follow([]);
-    boats.follow(city.boats.cruising);
+    const ground = elevationOf(city);
+    boats.follow(city.boats.cruising, city.terrain ? (x, z) => ground(x, z) - BANK - WATER : undefined);
     snow.fit(size * 1.05, Math.max(size * 0.4, city.tallest * 1.15));
     table.scale.setScalar(size * 12);
     table.position.y = kit.floor;
     sheet.fit(size, 3.15);
     studio.uniforms.uSpan.value = size;
     shared.uShade.value = kit.shades;
+    shared.uTerrain.value = kit.terrain;
     shared.uTop.value = kit.shade.top;
     shared.uHalf.value = size / 2;
     const far = home.eye.distanceTo(home.target);
@@ -572,7 +610,7 @@ export function createCityScene(
     const own = { ...area }, { city, shell, marks } = data, kit = buildModel(data, own, shared, empty ? 64 : detail);
     const arriving: Staged = { kit, area: own, city, points: [], empty };
     try {
-      arriving.points = empty ? waitingOutline(city.size, kit.floor) : outline(city.size, kit.floor, [shell.position, marks.position]);
+      arriving.points = empty ? waitingOutline(city.size, kit.floor) : outline(city.size, kit.floor, [shell.position, marks.position, kit.positions]);
       dress(arriving);
     } catch (error) {
       discard(arriving);
@@ -770,7 +808,7 @@ export function createCityScene(
         ctx.textAlign = "right";
         ctx.globalAlpha = 0.75;
         ctx.font = `400 20px ${family}`;
-        ctx.fillText("© OpenStreetMap contributors, Overture Maps Foundation", width - 44, height - 40);
+        ctx.fillText("© OpenStreetMap contributors, Overture Maps Foundation" + (city.terrain ? ", Mapzen Terrain Tiles" : ""), width - 44, height - 40);
         return new Promise<Blob>((resolve, reject) =>
           out.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("The browser could not make the picture"))), "image/png"),
         );

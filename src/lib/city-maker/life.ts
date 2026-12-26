@@ -219,16 +219,18 @@ export function sailing() {
     group.clear();
     boats = [];
   };
+  let level: (x: number, z: number) => number = () => 0;
   const draw = (seconds: number) => {
     for (const { mesh, cruise } of boats) {
       const { x, z, dx, dz } = cruisePose(cruise, seconds);
-      mesh.position.set(x, 0, z);
+      mesh.position.set(x, level(x, z), z);
       mesh.rotation.y = Math.atan2(dx, dz);
     }
   };
   return {
     group,
-    follow(cruising: Cruise[]) {
+    follow(cruising: Cruise[], lift: typeof level = () => 0) {
+      level = lift;
       clear();
       boats = cruising.map((cruise) => {
         const shell = mesher();

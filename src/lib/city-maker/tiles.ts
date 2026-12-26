@@ -1,3 +1,4 @@
+import type { Terrain } from "./elevation";
 import { classifyRings, VectorTile, type VectorTileFeature, type VectorTileLayer } from "@mapbox/vector-tile";
 import { PbfReader } from "pbf";
 import type { Area } from "./area";
@@ -18,13 +19,13 @@ export type Pt = [number, number];
 /** Side i goes from point i to the next. `wall`: not a mere cut between tiles. `rim`: made by a cut. `beside`: height of the building that shares the side, 0 if none does. */
 export type Ring = { pts: Pt[]; wall: boolean[]; rim: boolean[]; beside?: number[] };
 /** `whole`: no border of a tile or of the model cuts the building. `shed`: large and low, on land for industry or shops. `under`: something taller stands on it, as in towers mapped part by part. */
-export type Block = { rings: Ring[]; base: number; top: number; seed: number; whole: boolean; area: number; shed?: boolean; under?: boolean };
+export type Block = { foundation?: Block; rings: Ring[]; base: number; top: number; seed: number; whole: boolean; area: number; shed?: boolean; under?: boolean };
 /** `sport`: of a pitch, where the map tells. */
 export type Shape = { kind: string; rings: Pt[][]; sport?: string };
 /** `oneway`: 1 along the points, -1 against them. `level`: above the ground for bridges. */
 export type Line = { kind: string; pts: Pt[]; oneway: number; level: number };
 /** `pitch`: buildings lower than this have sloping roofs here. 0 where roofs are flat. */
-export type CityData = { size: number; pitch: number; blocks: Block[]; water: Ring[][]; ground: Shape[]; lines: Line[]; tallest: number; landmarks: Solid[]; marks: Markings; decks: Decks; boats: Boats; climate?: Climate };
+export type CityData = { terrain?: Terrain; size: number; pitch: number; blocks: Block[]; water: Ring[][]; ground: Shape[]; lines: Line[]; tallest: number; landmarks: Solid[]; marks: Markings; decks: Decks; boats: Boats; climate?: Climate };
 
 function areaOf(pts: Pt[]) {
   let sum = 0;
@@ -223,6 +224,7 @@ function join(pieces: Piece[], seams: Seam[], size: number) {
   });
   pieces.forEach(({ block, guessed }, i) => {
     const first = pieces[find(i)].block, near = around(first.rings[0].pts[0]);
+    if (block !== first) block.foundation = first;
     block.seed = first.seed;
     block.area = areas.get(find(i))!;
     if (guessed) {

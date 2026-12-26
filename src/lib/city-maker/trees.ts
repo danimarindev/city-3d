@@ -37,11 +37,14 @@ function cone(sides: number, low: number, high: number, y0: number, y1: number):
 
 function round(): Shape {
   const p = new IcosahedronGeometry(1, 0).attributes.position;
-  const corner = (i: number): V => [p.getX(i), 1.05 + p.getY(i) * 1.15, p.getZ(i)];
+  const corner = (i: number): V => [p.getX(i), 1.05 + p.getY(i) * 1.26, p.getZ(i)];
   return { faces: Array.from({ length: p.count / 3 }, (_, i) => [corner(i * 3), corner(i * 3 + 1), corner(i * 3 + 2)]), trunk: 0 };
 }
 
-const fir = (): Shape => ({ faces: [...cone(7, 0.95, 0, 0.35, 2.1), ...cone(7, 0.68, 0, 1.35, 2.9)], trunk: 0 });
+function fir(): Shape {
+  const trunk = cone(4, 0.12, 0.1, -0.1, 0.55);
+  return { faces: [...trunk, ...cone(7, 0.95, 0, 0.35, 2.1), ...cone(7, 0.68, 0, 1.35, 2.9)], trunk: trunk.length };
+}
 
 function palm(): Shape {
   const trunk = cone(5, 0.17, 0.11, 0, 2.5);

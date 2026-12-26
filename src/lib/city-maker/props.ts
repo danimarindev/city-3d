@@ -1,6 +1,7 @@
 import { buildBoat } from "./boats";
 import { buildBridges } from "./bridges";
-import { waterAt } from "./buildings";
+import { WATER, waterAt } from "./buildings";
+import { BANK, elevationOf } from "./terrain";
 import { mesher } from "./mesh";
 import type { CityData } from "./tiles";
 
@@ -11,7 +12,15 @@ import type { CityData } from "./tiles";
 export function propsMesh(city: CityData) {
   const props = mesher(), top = mesher();
   buildBridges(city.decks, props, top, waterAt(city));
-  for (const boat of city.boats.moored) buildBoat(props, boat);
+  const getElevation = elevationOf(city);
+  if (city.terrain) {
+    // Bridge spans already have a cross-section every four metres.
+    for (const mesh of [props, top]) mesh.drape(getElevation);
+  }
+  for (const boat of city.boats.moored) {
+    if (city.terrain) props.setElevation(getElevation(boat.x, boat.z) - BANK - WATER);
+    buildBoat(props, boat);
+  }
   const deck = top.data();
   deck.uvs.forEach((_, i) => {
     const k = i >> 1;

@@ -1,9 +1,10 @@
+import { BANK, elevationOf, profile } from "./terrain";
 import { between, distance } from "./geometry";
 import { mesher } from "./mesh";
 import { BLIND, flat, pitched, windowStart } from "./roofs";
-import type { CityData, Pt } from "./tiles";
+import type { Block, CityData, Pt } from "./tiles";
 
-/** Height of the water; the ground is at 0. */
+/** Water level on the flat model, also used as the local origin for boats. */
 export const WATER = -3;
 
 /** Tells whether a point is over water. The sides of the shores wait in rows, so that asking is cheap. */
@@ -41,17 +42,46 @@ function corners(pts: Pt[], beside: number[], most: number) {
   return { pts: out.map((o) => o.p), beside: out.map((o) => o.next) };
 }
 
+/** Determine heights before splitting a large city into batches for a social card. */
+export function foundations(city: CityData) {
+  // Pieces split by a tile boundary share one foundation and roof datum.
+  const ranges = new Map<Block, { low: number; high: number }>();
+  const getElevation = elevationOf(city);
+  if (city.terrain) {
+    const { segments } = city.terrain;
+    for (const block of city.blocks) {
+      const { rings, foundation = block } = block;
+      const range = ranges.get(foundation) ?? { low: Infinity, high: -Infinity };
+      for (const { pts } of rings) {
+        pts.forEach((a, i) => {
+          for (const p of profile(a, pts[(i + 1) % pts.length], city.size, segments)) {
+            const y = getElevation(...p);
+            range.low = Math.min(range.low, y);
+            range.high = Math.max(range.high, y);
+          }
+        });
+      }
+      ranges.set(foundation, range);
+    }
+  }
+  return ranges;
+}
+
 /**
  * The shape and colour of the buildings, without a browser: the page and the share card
  * both draw from here, so that a card shows exactly the city behind the link.
  * Tags: below 6, a wall of that tone; from 6 to 7, a flat roof, and from 7 to 8, a pitched one,
  * both with the building's seed after the point.
  */
-export function buildingMesh(city: CityData) {
+export function buildingMesh(city: CityData, ranges = foundations(city)) {
   const shell = mesher();
-  const wet = waterAt(city);
+  const foundationMargin = BANK + 0.1;
+  const wet = city.terrain ? undefined : waterAt(city);
   city.blocks.forEach((block, order) => {
     const { rings, base, top: full, seed, whole, shed } = block;
+    const range = ranges.get(block.foundation ?? block);
+    const datum = range?.high ?? 0;
+    shell.setElevation(datum);
     const tone = Math.floor(seed * 997) % 6;
     // Neighbours often have the same height: a few centimetres apart, their roofs do not flicker.
     const top = full + (order % 8) * 0.03;
@@ -71,17 +101,18 @@ export function buildingMesh(city: CityData) {
         const b = pts[(i + 1) % pts.length], l = distance(a, b);
         if ((wall && !wall[i]) || l < 0.01) return;
         // Behind a neighbour that is taller, nobody sees it. Slopes and attics leave its corners up to 5 m lower.
-        if (next[i] > eaves + 5) return;
+        if (!range && next[i] > eaves + 5) return;
         // A whole number of windows on a proper wall; round towers are made of short ones, and share theirs.
         const from = l < 2.2 ? u : Math.ceil(u), to = l < 2.2 ? u + l / pitch : from + Math.max(1, Math.round(l / pitch));
         u = to;
         const reach = rim?.[i] ? -0.4 : 0.4;
         const out: Pt = [((b[1] - a[1]) / l) * reach, ((a[0] - b[0]) / l) * reach];
-        const swims = base === 0 && [0.1, 0.5, 0.9].some((t) => {
+        const swims = wet && base === 0 && [0.1, 0.5, 0.9].some((t) => {
           const p = between(a, b, t);
           return wet([p[0] + out[0], p[1] + out[1]]);
         });
-        const foot = swims ? WATER : base;
+        // Extend the basement below the lowest slope without stretching the windows.
+        const foot = range ? range.low - foundationMargin - datum : swims ? WATER : base;
         const sign = house ? -1 : 1;
         shell.wall(a, b, foot, eaves, tone, false, shed ? BLIND : [from * sign, ((foot - base) / (eaves - base)) * storeys, to * sign, storeys]);
       });

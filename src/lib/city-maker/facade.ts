@@ -8,6 +8,7 @@ export const uniforms = () => ({
   uGlass: { value: new T.Color() },
   uLit: { value: 0 },
   uFlood: { value: 0 },
+  uTerrain: { value: null as T.Texture | null },
   /** The map of shade.ts, and the height of the tallest thing in it. */
   uShade: { value: null as T.Texture | null },
   uTop: { value: 1 },
@@ -19,8 +20,18 @@ export type Uniforms = ReturnType<typeof uniforms>;
 
 const float = (v: number) => v.toFixed(4);
 
+/** DEM texels are centred on the grid vertices, including both endpoints. */
+const HEIGHT = `
+  uniform sampler2D uTerrain;
+  uniform float uHalf;
+  varying float vHeight;
+  float groundLevel(vec2 xz) {
+    vec2 grid = vec2(textureSize(uTerrain, 0));
+    return texture2D(uTerrain, 0.5 + xz / (2.0 * uHalf) * (grid - 1.0) / grid).r;
+  }`;
 /** Reads the map of shade.ts: how much sky a place sees, and the lamps near it. */
 const SHADE_PARS = `
+  varying float vHeight;
   uniform sampler2D uShade; uniform float uTop; uniform float uHalf; uniform float uGrow; uniform vec3 uLamp;
   varying vec3 vAt; varying vec3 vFacing;
   vec4 around() {
@@ -33,8 +44,8 @@ const SHADE_PARS = `
   }
   /** Light of the street on what stands by it. It does not climb onto roofs. */
   vec3 lamplight(vec4 place) {
-    float roof = step(2.0, vAt.y) * max(vFacing.y, 0.0);
-    return uLamp * place.b * step(-0.5, vAt.y) * exp(-max(vAt.y, 0.0) / ${float(LAMP_HEIGHT)}) * (1.0 - 0.85 * roof);
+    float roof = step(2.0, vHeight) * max(vFacing.y, 0.0);
+    return uLamp * place.b * step(-0.5, vHeight) * exp(-max(vHeight, 0.0) / ${float(LAMP_HEIGHT)}) * (1.0 - 0.85 * roof);
   }`;
 const SHADE = "vec4 place = around();";
 const AMBIENT = `float open = openness(place);
@@ -47,8 +58,8 @@ export function grounded<M extends T.MeshStandardMaterial>(material: M, shared: 
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, shared);
     shader.vertexShader = shader.vertexShader
-      .replace("#include <common>", "#include <common>\nvarying vec3 vAt; varying vec3 vFacing;")
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvAt = position; vFacing = normal;");
+      .replace("#include <common>", `#include <common>\n${HEIGHT} varying vec3 vAt; varying vec3 vFacing;`)
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvAt = position; vFacing = normal; vHeight = position.y - groundLevel(position.xz);");
     shader.fragmentShader = shader.fragmentShader
       .replace("#include <common>", `#include <common>
         ${SHADE_PARS}
@@ -72,14 +83,15 @@ export function rising(material: T.Material, shared: Uniforms, windows = false, 
     Object.assign(shader.uniforms, shared);
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", `#include <common>
-        uniform float uGrow; uniform float uHalf; varying vec3 vAt; varying vec3 vFacing; varying vec2 vPane;`)
+        ${HEIGHT} uniform float uGrow; varying vec3 vAt; varying vec3 vFacing; varying vec2 vPane;`)
       .replace("#include <begin_vertex>", `#include <begin_vertex>
         vAt = position;
+        vHeight = position.y - groundLevel(position.xz);
         vPane = ${windows ? "uv" : "vec2(0.0)"};
         vFacing = normal;
         float wait = min(length(position.xz) / uHalf, 1.42) * 0.42;
         float grown = 1.0 - pow(1.0 - clamp((uGrow - wait) / 0.4, 0.0, 1.0), 3.0);
-        if (position.y > 0.0) transformed.y *= max(grown, 0.0005);`);
+        transformed.y -= max(0.0, vHeight) * (1.0 - max(grown, 0.0005));`);
     if (material instanceof T.LineBasicMaterial) {
       // A hair in front of the walls that they belong to.
       shader.vertexShader = shader.vertexShader.replace("#include <project_vertex>", "#include <project_vertex>\nmvPosition.xyz *= 0.9994; gl_Position = projectionMatrix * mvPosition;");
@@ -127,14 +139,14 @@ export function rising(material: T.Material, shared: Uniforms, windows = false, 
           // A lit room shows its lamp and not the sun on the glass, which would turn it white.
           diffuseColor.rgb *= 1.0 - 0.85 * lamp.r;
           // The foot of a wall is dirtier, and sees less of everything.
-          diffuseColor.rgb *= mix(0.8, 1.0, smoothstep(0.0, 9.0, vAt.y));
+          diffuseColor.rgb *= mix(0.8, 1.0, smoothstep(0.0, 9.0, vHeight));
         }
         ${monument ? "if (vPane.y < -50.0) lamp = vec3(1.0, 0.7, 0.36) * uLit * 1.6 * step(dice(vec3(floor(vPane.x), 3.0, 1.0)), 0.7);" : ""}`)
       .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
         ${LAMPS}
         totalEmissiveRadiance += lamp * ${float(LAMP)};
         ${monument ? `totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.84, 0.62) * uFlood * openness(place)
-          * mix(1.3, 0.8, smoothstep(0.0, ${float(FLOOD_HEIGHT)}, vAt.y)) * (1.0 - 0.6 * max(vFacing.y, 0.0));` : ""}`);
+          * mix(1.3, 0.8, smoothstep(0.0, ${float(FLOOD_HEIGHT)}, vHeight)) * (1.0 - 0.6 * max(vFacing.y, 0.0));` : ""}`);
   };
   material.customProgramCacheKey = () => `rising-${windows}-${monument}`;
   return material;
