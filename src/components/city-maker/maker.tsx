@@ -2,13 +2,14 @@
 
 import { AnalyticsChoice } from "@/components/analytics";
 import { GTM_ID, trackCity } from "@/lib/track";
-import { Box, ImageDown, Link2, Map as MapIcon, Share2 } from "lucide-react";
+import { Box, Check, ChevronUp, DraftingCompass, ImageDown, Info, Link2, Map as MapIcon, MapPin, Moon, RotateCcw, Scan, Share2, Snowflake, Sun, Sunset, X } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { preconnect, preload } from "react-dom";
 import {
-  areaQuery, coordinates, EXAMPLES, LOOKS, NOWHERE, parseArea, sameSquare, SIZES, USUAL, type Area,
+  areaQuery, coordinates, LOOKS, NOWHERE, parseArea, sameSquare, SIZES, USUAL, type Area,
 } from "@/lib/city-maker/area";
+import { terrainTiles } from "@/lib/city-maker/elevation";
 import { nameAt } from "@/lib/city-maker/geocode";
 import { LOOK } from "@/lib/city-maker/looks";
 import type { DrawnBase } from "@/lib/city-maker/view";
@@ -16,6 +17,7 @@ import { modelFor } from "@/lib/city-maker/model";
 import type { CityScene } from "@/lib/city-maker/scene";
 import { hasTiles, MONUMENTS, SOURCE } from "@/lib/city-maker/source";
 import { PictureDialog, type Picture } from "./picture";
+import { useCinema } from "./cinema";
 import { PlaceSearch } from "./search";
 import { cardPath } from "@/lib/city-maker/card-url";
 import { copy, download, fileName, hasShareSheet, linkTo, onPhone, postText, warmCard } from "./share";
@@ -25,6 +27,8 @@ const Picker = dynamic(() => import("./picker").then((m) => m.Picker), { ssr: fa
 type Status = "loading" | "ready" | "empty" | "failed" | "undrawn" | "unsupported";
 /** Radians per press of an arrow key. */
 const TURN = 0.12;
+const distance = (size: number) => size < 1000 ? `${size} m` : `${size / 1000} km`;
+const lightIcons = { snow: Snowflake, day: Sun, sunset: Sunset, night: Moon, blueprint: DraftingCompass };
 
 /** The lettering is painted once, so its font has to be there, with the letters of this name. */
 function lettering(name: string) {
@@ -37,7 +41,7 @@ function lettering(name: string) {
 
 /** Where the model goes: between the controls and, on phones and tablets, below the cookie banner. */
 function roomFor(stage: HTMLElement | null) {
-  if (!stage) return { top: 0, bottom: 0 };
+  if (!stage || stage.parentElement?.hasAttribute("data-cinema")) return { top: 0, bottom: 0 };
   const { top, bottom } = stage.getBoundingClientRect();
   const banner = matchMedia("(max-width: 600px), (max-width: 1100px) and (min-height: 501px)").matches && document.querySelector(".consent");
   return { top: Math.max(top, banner ? banner.getBoundingClientRect().bottom : 0), bottom: innerHeight - bottom };
@@ -72,7 +76,8 @@ export function CityMaker({ initial, base }: { initial: Area; base: DrawnBase })
   const veil = useRef<HTMLCanvasElement>(null);
   const scene = useRef<CityScene>(undefined);
   const stage = useRef<HTMLDivElement>(null);
-  const examples = useRef<HTMLElement>(null);
+  const sizes = useRef<HTMLDivElement>(null);
+  const actions = useRef<HTMLDivElement>(null);
   const request = useRef<AbortController>(undefined);
   /** What was last asked for. `area` is the same, a render later. */
   const wanted = useRef(initial);
@@ -87,12 +92,15 @@ export function CityMaker({ initial, base }: { initial: Area; base: DrawnBase })
   const [status, setStatus] = useState<Status>("loading");
   const [lost, setLost] = useState(false);
   const [picking, setPicking] = useState(false);
+  const [credits, setCredits] = useState(false);
+  const info = useRef<HTMLDialogElement>(null);
   const [picture, setPicture] = useState<Picture>();
   const [busy, setBusy] = useState<"picture" | "glb" | "share">();
   const [note, setNote] = useState("");
   const [copied, setCopied] = useState(false);
-  /** The visitor has looked for a place of their own. */
-  const [own, setOwn] = useState(false);
+  const usable = status === "ready" && !lost;
+  const { cinema, button: cinemaButton, enter } = useCinema(canvas, usable && !picking && !picture && !credits && !busy);
+  for (const { url } of terrainTiles(initial).tiles) preload(url, { as: "fetch", crossOrigin: "anonymous" });
   preload(MONUMENTS, { as: "fetch", crossOrigin: "anonymous" });
   if (!hasTiles(area)) {
     preconnect("https://tiles.openfreemap.org", { crossOrigin: "anonymous" });
@@ -124,12 +132,6 @@ export function CityMaker({ initial, base }: { initial: Area; base: DrawnBase })
     setStatus("loading");
     setNote("");
     setPainted(next.look);
-    try {
-      scene.current?.clear(next);
-    } catch (error) {
-      // The model of the city may still make it.
-      console.error(error);
-    }
     if (next.name === NOWHERE) {
       void nameAt(next.lat, next.lon, control.signal).then(async (name) => {
         if (!name) return;
@@ -141,6 +143,15 @@ export function CityMaker({ initial, base }: { initial: Area; base: DrawnBase })
       });
     }
     try {
+      const data = modelFor(next, control.signal);
+      if (data instanceof Promise) {
+        try {
+          scene.current?.clear(next);
+        } catch (error) {
+          // The model of the city may still make it.
+          console.error(error);
+        }
+      }
       const font = lettering(next.name);
       const setup = async () => {
         if (scene.current) return scene.current.ready;
@@ -176,7 +187,7 @@ export function CityMaker({ initial, base }: { initial: Area; base: DrawnBase })
           },
         );
       };
-      const [model] = await Promise.all([modelFor(next, control.signal), font, setup()]);
+      const [model] = await Promise.all([data, font, setup()]);
       if (control.signal.aborted || !scene.current) return;
       // The look or the name may have changed since this was asked for.
       const area = { ...wanted.current };
@@ -203,6 +214,7 @@ export function CityMaker({ initial, base }: { initial: Area; base: DrawnBase })
     void build(wanted.current);
     const moved = () => {
       setPicking(history.state?.dialog === "map");
+      setCredits(history.state?.dialog === "credits");
       setPicture(undefined);
       const next = parseArea(new URLSearchParams(location.search));
       if (!sameSquare(next, wanted.current)) return void build(next);
@@ -219,13 +231,10 @@ export function CityMaker({ initial, base }: { initial: Area; base: DrawnBase })
     };
   }, [build, restyle]);
 
-  // On a phone most examples are out of sight. The one on screen comes into view.
   useEffect(() => {
-    const nav = examples.current, on = nav?.querySelector<HTMLElement>("[aria-pressed=true]");
-    if (!nav || !on) return;
-    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    nav.scrollTo({ left: on.offsetLeft - (nav.clientWidth - on.offsetWidth) / 2, behavior: still ? "auto" : "smooth" });
-  }, [area.name]);
+    scene.current?.pause(picking || !!picture || credits);
+    if (credits) info.current?.showModal();
+  }, [live, picking, picture, credits]);
 
   useEffect(() => {
     if (!copied) return;
@@ -237,9 +246,9 @@ export function CityMaker({ initial, base }: { initial: Area; base: DrawnBase })
     if (picture) URL.revokeObjectURL(picture.url);
   }, [picture]);
 
-  const go = (part: Partial<Area>, from: "example" | "search" | "size" | "map") => {
+  const go = (part: Partial<Area>, from: "search" | "size" | "map") => {
     const next = { ...wanted.current, ...part };
-    if (from === "search" || from === "map") setOwn(true);
+    actions.current?.hidePopover?.();
     // A place picked on the map takes the entry that the map had in the history.
     setPicking(false);
     const again = sameSquare(next, wanted.current) && next.name === wanted.current.name;
@@ -258,6 +267,7 @@ export function CityMaker({ initial, base }: { initial: Area; base: DrawnBase })
   const closeDialog = () => {
     if (history.state?.dialog) history.back();
     setPicking(false);
+    setCredits(false);
     setPicture(undefined);
   };
 
@@ -295,6 +305,7 @@ export function CityMaker({ initial, base }: { initial: Area; base: DrawnBase })
   };
   const display = (file: File, about: Area, post = false) => {
     if (!scene.current || !sameSquare(about, wanted.current)) return "";
+    actions.current?.hidePopover?.();
     setAddress(wanted.current, true, "picture");
     setPicture({ file, url: URL.createObjectURL(file), area: about, post });
     return "";
@@ -351,12 +362,22 @@ export function CityMaker({ initial, base }: { initial: Area; base: DrawnBase })
     e.preventDefault();
   };
 
+  const attribution = (
+    <>
+      By <a href="https://danimarin.dev/?lang=en">Dani Marín</a>. Data ©{" "}
+      <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>,{" "}
+      <a href="https://docs.overturemaps.org/attribution/">Overture Maps Foundation</a>,{" "}
+      <a href="https://openmaptiles.org">OpenMapTiles</a>, <a href="https://openfreemap.org">OpenFreeMap</a>,{" "}
+      <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md">Mapzen Terrain Tiles</a>. Building heights
+      missing from the map are estimated; trees are illustrative. <a href="/privacidad">Privacy</a>{" "}
+      {GTM_ID && <AnalyticsChoice />}
+    </>
+  );
   const look = LOOK[painted];
-  const usable = status === "ready" && !lost;
   /** While a button works the others wait, but it does not look switched off. */
   const button = (kind: typeof busy) => ({ disabled: !usable || (!!busy && busy !== kind), "aria-busy": busy === kind || undefined });
   return (
-    <main className="maker" style={{ "--sky": look.sky, "--ink": look.ink } as React.CSSProperties} data-look={painted}>
+    <main className="maker" style={{ "--sky": look.sky, "--ink": look.ink } as React.CSSProperties} data-look={painted} data-cinema={cinema || undefined}>
       <meta name="theme-color" content={look.sky} />
       <canvas
         ref={canvas}
@@ -364,34 +385,51 @@ export function CityMaker({ initial, base }: { initial: Area; base: DrawnBase })
         data-live={live || undefined}
         tabIndex={0}
         role="application"
-        aria-label={`3D model of ${area.name}. Drag or use the arrow keys to turn it, plus and minus to zoom.`}
+        aria-label={`3D model of ${area.name}. Drag or use the arrow keys to turn it, plus and minus to zoom. ${cinema ? "Tap or press Escape to leave cinema mode." : "Press C for cinema mode."}`}
         onKeyDown={keys}
       />
       <canvas ref={veil} className="maker-veil" aria-hidden />
 
-      <header className="maker-top">
-        <PlaceSearch onPick={({ name, lat, lon, size }) => {
-          // Monuments come close; a town after one goes back to the usual distance.
-          const wide = wanted.current.size <= 600 ? USUAL : wanted.current.size;
-          go({ name, lat, lon, size: size ?? wide }, "search");
-        }} />
-        <button
-          type="button"
-          className="maker-button"
-          onClick={() => {
+      <header className="maker-top" inert={cinema}>
+        <div className="maker-location">
+          <PlaceSearch onPick={({ name, lat, lon, size }) => {
+            const wide = wanted.current.size <= 600 ? USUAL : wanted.current.size;
+            go({ name, lat, lon, size: size ?? wide }, "search");
+          }} />
+          <button type="button" className="maker-map-button" aria-label="Pick on map" title="Pick on map" onClick={() => {
             setAddress(wanted.current, true, "map");
             setPicking(true);
-          }}
-        >
-          <MapIcon size={18} aria-hidden /> <span><span className="wide">Pick on </span>map</span>
+          }}>
+            <MapIcon size={19} aria-hidden />
+          </button>
+        </div>
+        <button type="button" ref={cinemaButton} className="maker-cinema" aria-label="Cinema mode" aria-keyshortcuts="c"
+          title="Cinema mode (C) · Tap or press Esc to exit" disabled={!usable || !!busy} onClick={enter}>
+          <Scan size={21} aria-hidden /><span>Cinema</span>
         </button>
-        <nav aria-label="Examples" ref={examples}>
-          {EXAMPLES.map((spot) => (
-            <button key={spot.name} type="button" aria-pressed={spot.name === area.name} onClick={() => go(spot, "example")}>
-              <span data-name={spot.name}>{spot.name}</span>
-            </button>
-          ))}
-        </nav>
+        <button type="button" className="maker-share" popoverTarget="share-options" aria-label="Share and export"
+          disabled={!usable && status !== "unsupported"} title="Share and export">
+          <Share2 size={18} aria-hidden /><span>Share</span>
+        </button>
+        <div className="maker-actions" id="share-options" popover="auto" ref={actions}>
+          <button type="button" className="maker-primary" {...button("share")} onPointerEnter={aboutToShare} onFocus={aboutToShare} onClick={share}>
+            <Share2 size={18} aria-hidden />
+            {/* A phone hands the picture over to any app. The style sheet knows which one it is before the script does. */}
+            <Label on={busy === "share"} busy="Preparing…" text={<><span className="with-mouse">Send on X</span><span className="with-finger">Share</span></>} />
+          </button>
+          <button type="button" className="maker-button" disabled={(!usable && status !== "unsupported") || !!busy} onPointerEnter={aboutToShare} onFocus={aboutToShare} onClick={copyLink}>
+            <Link2 size={18} aria-hidden /> <Label on={copied} busy="Copied" text="Copy link" />
+          </button>
+          <button type="button" className="maker-button" {...button("picture")} onClick={savePicture}>
+            <ImageDown size={18} aria-hidden /> <Label on={busy === "picture"} busy="Drawing…" text="Save image" />
+          </button>
+          {/* The 3D file is for Blender: a phone has no use for it, and its apps' browsers may lose it. */}
+          <button type="button" className="maker-button with-mouse" {...button("glb")} onClick={saveModel}>
+            <Box size={18} aria-hidden /> <Label on={busy === "glb"} busy="Exporting…" text="Download GLB" />
+          </button>
+          <p className="sr-only" role="status">{copied && "Link copied."}</p>
+          <p className="maker-note" role="status">{note}</p>
+        </div>
       </header>
 
       <div className="maker-stage" ref={stage}>
@@ -430,63 +468,57 @@ export function CityMaker({ initial, base }: { initial: Area; base: DrawnBase })
         </div>
       </div>
 
-      <section className="maker-panel" aria-label="Your model">
+      <section className="maker-panel" aria-label="Your model" inert={cinema}>
         <div className="maker-title">
           <h1 style={{ "--word": longestWord(area.name), "--name": ems(area.name) } as React.CSSProperties}>{area.name}<span className="sr-only"> in 3D</span></h1>
-          {own ? (
-            <p>{coordinates(area)}</p>
-          ) : (
-            <p className="maker-pitch"><label htmlFor="place">Any place on Earth as a 3D postcard. Type yours.</label></p>
-          )}
+          <p><MapPin size={14} aria-hidden />{coordinates(area)}</p>
         </div>
+        <button type="button" className="maker-reset" disabled={!usable} onClick={() => scene.current?.resetView()} aria-label="Reset 3D view" title="Reset view">
+          <RotateCcw size={19} aria-hidden />
+        </button>
         <div className="maker-choices">
-          <div role="group" aria-label="Light">
-            {LOOKS.map((id) => (
-              <button key={id} type="button" aria-pressed={id === area.look} onClick={() => paint(id)}>
-                <i style={{ background: `linear-gradient(135deg, ${LOOK[id].sky} 50%, ${LOOK[id].roof} 50%)` }} aria-hidden />
-                {LOOK[id].label}
-              </button>
-            ))}
+          <div className="maker-lights" role="group" aria-label="Light">
+            {LOOKS.map((id) => {
+              const Icon = lightIcons[id];
+              return (
+                <button key={id} type="button" aria-label={LOOK[id].label} data-label={LOOK[id].label}
+                  aria-pressed={id === area.look} onClick={() => paint(id)}>
+                  <Icon size={21} strokeWidth={1.8} aria-hidden />
+                </button>
+              );
+            })}
           </div>
-          <div role="group" aria-label="Size of the square">
+          <button type="button" className="maker-size" popoverTarget="area-sizes" aria-label={`Area size, ${distance(area.size)}`}>
+            {distance(area.size)} <ChevronUp size={16} aria-hidden />
+          </button>
+          <div id="area-sizes" className="maker-sizes" role="group" aria-label="Size of the square" popover="auto" ref={sizes}>
             {SIZES.map((size) => (
-              <button key={size} type="button" aria-pressed={size === area.size} onClick={() => go({ size }, "size")}>
-                {size < 1000 ? `${size} m` : `${size / 1000} km`}
+              <button key={size} type="button" aria-pressed={size === area.size} onClick={() => {
+                sizes.current?.hidePopover();
+                go({ size }, "size");
+              }}>
+                {distance(size)} {size === area.size && <Check size={16} aria-hidden />}
               </button>
             ))}
           </div>
         </div>
-        <div className="maker-actions">
-          <button type="button" className="maker-primary" {...button("share")} onPointerEnter={aboutToShare} onFocus={aboutToShare} onClick={share}>
-            <Share2 size={18} aria-hidden />
-            {/* A phone hands the picture over to any app. The style sheet knows which one it is before the script does. */}
-            <Label on={busy === "share"} busy="Preparing…" text={<><span className="with-mouse">Send on X</span><span className="with-finger">Share</span></>} />
-          </button>
-          <button type="button" className="maker-button" disabled={(!usable && status !== "unsupported") || !!busy} onPointerEnter={aboutToShare} onFocus={aboutToShare} onClick={copyLink}>
-            <Link2 size={18} aria-hidden /> <Label on={copied} busy="Copied" text="Copy link" />
-          </button>
-          <button type="button" className="maker-button" {...button("picture")} onClick={savePicture}>
-            <ImageDown size={18} aria-hidden /> <Label on={busy === "picture"} busy="Drawing…" text="Save image" />
-          </button>
-          {/* The 3D file is for Blender: a phone has no use for it, and its apps' browsers may lose it. */}
-          <button type="button" className="maker-button with-mouse" {...button("glb")} onClick={saveModel}>
-            <Box size={18} aria-hidden /> <Label on={busy === "glb"} busy="Exporting…" text="Download GLB" />
-          </button>
-        </div>
-        <p className="sr-only" role="status">{copied && "Link copied."}</p>
-        <p className="maker-note" role="status">{note}</p>
       </section>
 
-      <footer className="maker-credit">
-        By <a href="https://danimarin.dev/?lang=en">Dani Marín</a>. Data ©{" "}
-        <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>,{" "}
-        <a href="https://docs.overturemaps.org/attribution/">Overture Maps Foundation</a>,{" "}
-        <a href="https://openmaptiles.org">OpenMapTiles</a>, <a href="https://openfreemap.org">OpenFreeMap</a>,{" "}
-        <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md">Mapzen Terrain Tiles</a>. Building heights
-        missing from the map are estimated; trees are illustrative. <a href="/privacidad">Privacy</a>{" "}
-        {GTM_ID && <AnalyticsChoice />}
+      <footer className="maker-credit" inert={cinema}>
+        <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>
+        <button type="button" aria-haspopup="dialog" onClick={() => {
+          setAddress(wanted.current, true, "credits");
+          setCredits(true);
+        }}><Info size={14} aria-hidden /> Credits</button>
+        <a href="/privacidad">Privacy</a>
       </footer>
-
+      {credits && (
+        <dialog ref={info} className="maker-info" aria-label="Data and credits" onClose={closeDialog}>
+          <h2>Data and credits</h2>
+          <button type="button" className="maker-close" onClick={() => info.current?.close()} aria-label="Close credits"><X size={20} /></button>
+          <p>{attribution}</p>
+        </dialog>
+      )}
       {picking && <Picker area={area} onClose={closeDialog} onPick={(at) => go({ ...at, name: NOWHERE }, "map")} />}
       {picture && <PictureDialog picture={picture} onClose={closeDialog} />}
     </main>

@@ -286,6 +286,8 @@ export function createCityScene(
   renderer.shadowMap.autoUpdate = false;
   renderer.toneMapping = T.NeutralToneMapping;
   const small = matchMedia("(pointer: coarse)").matches;
+  // Keep the rise and camera move in sync, with a shorter transition on touch screens.
+  const transition = small ? 0.55 : 1;
   const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const detail = Math.min(small ? 2048 : 4096, renderer.capabilities.maxTextureSize);
 
@@ -512,12 +514,12 @@ export function createCityScene(
     camera.lookAt(controls.target);
   };
   /** Sends the camera to where `home` is, or only as far away as it when `turning` is false. */
-  const glideHome = (turning: boolean) => {
+  const glideHome = (turning: boolean, duration?: number) => {
     const now = new T.Spherical().setFromVector3(offset.copy(camera.position).sub(controls.target));
     const then = new T.Spherical().setFromVector3(offset.copy(home.eye).sub(home.target));
     let around = then.theta - now.theta;
     around -= Math.round(around / (2 * Math.PI)) * 2 * Math.PI;
-    const seconds = turning ? GLIDE_SECONDS + Math.abs(around) * 0.35 : SINK_SECONDS * 2;
+    const seconds = duration ?? (turning ? GLIDE_SECONDS + Math.abs(around) * 0.35 : SINK_SECONDS * 2) * transition;
     // The model turns by itself all the while.
     if (controls.autoRotate) around += DRIFT * seconds;
     const to = sweptBox(stage!.points, home.eye, home.target);
@@ -678,7 +680,8 @@ export function createCityScene(
     last = now;
     const seconds = Math.min(elapsed / 1000, 0.1);
     if (grown !== goal) {
-      grown = grown < goal ? Math.min(goal, grown + seconds / GROW_SECONDS) : Math.max(goal, grown - seconds / SINK_SECONDS);
+      const step = seconds / transition;
+      grown = grown < goal ? Math.min(goal, grown + step / GROW_SECONDS) : Math.max(goal, grown - step / SINK_SECONDS);
       raise(grown);
     }
     if (next && grown === 0) enter(next);
@@ -708,13 +711,25 @@ export function createCityScene(
     if (!plan && !busy) keepPace(elapsed);
     draw();
   };
+  let paused = false;
   const onVisibility = () => {
     cancelAnimationFrame(frame);
-    if (!document.hidden && !lost && stage && warm) frame = requestAnimationFrame(tick);
+    if (!paused && !document.hidden && !lost && stage && warm) frame = requestAnimationFrame(tick);
   };
   document.addEventListener("visibilitychange", onVisibility);
 
   return {
+    /** A modal has the user's attention. Leave the last frame in the background. */
+    pause(value: boolean) {
+      if (paused === value) return;
+      paused = value;
+      onVisibility();
+    },
+    resetView() {
+      if (!stage || stage.empty || next) return;
+      controls.autoRotate = !still;
+      glideHome(true, 0.45);
+    },
     /** Compile once after clear() has staged the initial model. */
     get ready() {
       return (ready ??= warmUp());
@@ -731,6 +746,7 @@ export function createCityScene(
     show(data: Model, area: Area) {
       grantWish();
       goal = 0;
+      plan = undefined;
       stageNext(data, area, false);
     },
     /** Paints another look, or another name. `done` is called when it is on screen. */

@@ -77,31 +77,37 @@ export function heightfield(pixels: Float32Array, width: number, x0: number, z0:
   return { segments, heights, minElevation, relief: relief * gain };
 }
 
+/** The first page can start these downloads while the 3D code loads. */
+export function terrainTiles(area: Area) {
+  const side = worldSide(area.lat);
+  let zoom = area.size >= 1600 ? 13 : 14;
+  // Keep even high-latitude squares within two tiles per axis, including the filter halo.
+  while (area.size * 2 ** zoom / side > 0.97) zoom--;
+  const n = 2 ** zoom, span = area.size * n * EDGE / side;
+  const [west, north] = mercator(area).map((v) => v * n * EDGE - 0.5 - span / 2);
+  const left = Math.floor(west) - 2, top = Math.floor(north) - 2, width = Math.ceil(span) + 6;
+  const tiles = [];
+  for (let y = Math.floor(top / EDGE); y * EDGE < top + width; y++) {
+    for (let x = Math.floor(left / EDGE); x * EDGE < left + width; x++) {
+      const url = `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${zoom}/${(x + n) % n}/${y}.png`;
+      tiles.push({ url, ox: x * EDGE - left, oz: y * EDGE - top });
+    }
+  }
+  return { tiles, width, x0: west - left, z0: north - top, span };
+}
+
 export async function fetchTerrain(area: Area, segments: number, signal: AbortSignal, decode = canvasPixels) {
   try {
-    const side = worldSide(area.lat);
-    let zoom = area.size >= 1600 ? 13 : 14;
-    // Keep even high-latitude squares within two tiles per axis, including the filter halo.
-    while (area.size * 2 ** zoom / side > 0.97) zoom--;
-    const n = 2 ** zoom, span = area.size * n * EDGE / side;
-    const [west, north] = mercator(area).map((v) => v * n * EDGE - 0.5 - span / 2);
-    const left = Math.floor(west) - 2, top = Math.floor(north) - 2, width = Math.ceil(span) + 6;
+    const { tiles, width, x0, z0, span } = terrainTiles(area);
     const pixels = new Float32Array(width ** 2);
-    const jobs: Promise<void>[] = [];
-    for (let y = Math.floor(top / EDGE); y * EDGE < top + width; y++) {
-      for (let x = Math.floor(left / EDGE); x * EDGE < left + width; x++) {
-        const url = `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${zoom}/${(x + n) % n}/${y}.png`;
-        jobs.push(tile(url, signal, decode).then((values) => {
-          const ox = x * EDGE - left, oz = y * EDGE - top;
-          const start = Math.max(0, -ox), end = Math.min(EDGE, width - ox);
-          for (let row = Math.max(0, -oz); row < Math.min(EDGE, width - oz); row++) {
-            pixels.set(values.subarray(row * EDGE + start, row * EDGE + end), (row + oz) * width + ox + start);
-          }
-        }));
+    await Promise.all(tiles.map(async ({ url, ox, oz }) => {
+      const values = await tile(url, signal, decode);
+      const start = Math.max(0, -ox), end = Math.min(EDGE, width - ox);
+      for (let row = Math.max(0, -oz); row < Math.min(EDGE, width - oz); row++) {
+        pixels.set(values.subarray(row * EDGE + start, row * EDGE + end), (row + oz) * width + ox + start);
       }
-    }
-    await Promise.all(jobs);
-    return heightfield(pixels, width, west - left, north - top, span, segments);
+    }));
+    return heightfield(pixels, width, x0, z0, span, segments);
   } catch {
     // A partial map would leave a cliff at the missing tile.
     signal.throwIfAborted();

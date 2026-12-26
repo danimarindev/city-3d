@@ -14,5 +14,7 @@ export async function GET() {
     }
     locations.push([id, lat, lon, Math.ceil(reach * UNIT)]);
   }
-  return Response.json(locations);
+  return Response.json(locations, {
+    headers: { "Cache-Control": "public, max-age=86400, stale-while-revalidate=604800" },
+  });
 }

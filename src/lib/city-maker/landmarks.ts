@@ -81,9 +81,10 @@ async function locations(read: ReadLandmark, signal: AbortSignal): Promise<Locat
 /** The monuments inside a square. The city is still fine without them. */
 export async function loadLandmarks(
   area: Pick<Area, "lat" | "lon" | "size">, read: ReadLandmark, signal: AbortSignal, index = locations(read, signal),
-): Promise<Solid[]> {
+) {
+  let missingLandmarks = false;
   const half = area.size / 2;
-  const near = (await index.catch(() => [])).flatMap(([id, lat, lon, reach]) => {
+  const near = (await index.catch(() => { missingLandmarks = true; return []; })).flatMap(([id, lat, lon, reach]) => {
     const at = project(area, { lat, lon });
     return Math.max(Math.abs(at[0]), Math.abs(at[1])) <= half + reach ? [{ id, at }] : [];
   });
@@ -106,10 +107,11 @@ export async function loadLandmarks(
         return cut?.paint.length ? [cut] : [];
       });
     } catch {
+      missingLandmarks = true;
       return [];
     }
   }));
-  return files.flat();
+  return { landmarks: files.flat(), missingLandmarks };
 }
 
 /** Whether a point is under one of the monuments. */
