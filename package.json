@@ -3,12 +3,14 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
+    "dev": "bun run landmarks && next dev",
+    "build": "bun run landmarks && next build",
     "start": "next start",
     "lint": "eslint",
     "test": "bun test",
     "smoke": "bun tests/smoke.ts",
+    "landmarks": "bun build tools/landmarks/catalogue.ts --target=node --outfile=build/catalogue.mjs && node --disable-warning=ExperimentalWarning build/catalogue.mjs",
+    "landmarks:million": "bun build tools/landmarks/million.ts --target=node --outfile=build/million.mjs && node --disable-warning=ExperimentalWarning build/million.mjs",
     "landmark": "bun tools/landmarks/cli.ts"
   },
   "dependencies": {

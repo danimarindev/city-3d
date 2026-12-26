@@ -3,12 +3,12 @@ import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
 import { pack, type Part } from "./file";
+import type { Row } from "../../src/lib/city-maker/landmarks";
 import type { Monument } from "./landmark";
 import { Model } from "./model";
 
 /** `n` never changes: sites.json points to it. `name` and `city` are in Spanish and `en` is the English name. */
 export type Place = { n: number; name: string; city: string; country?: string; q?: string; lat: number; lon: number; en: string };
-export type Row = [id: string, name: string, spanish: string, city: string, lat: number, lon: number, size: number, drawn: 0 | 1];
 
 export const OUT = "public/projects/landmarks";
 export const MODELS = join(import.meta.dirname, "models");
@@ -17,14 +17,18 @@ const json = (file: string) => JSON.parse(readFileSync(file, "utf8"));
 
 export const slug = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
+export function placeId(place: Place, places: Map<string, Place>) {
+  let id = slug(place.en) || `n${place.n}`;
+  if (places.has(id)) id += `-${slug(place.city) || place.n}`;
+  if (places.has(id)) id += `-${place.n}`;
+  return id;
+}
+
 /** Every place under its ID, in the order of the list. */
 export function readPlaces() {
   const places = new Map<string, Place>();
   for (const place of json(PLACES) as Place[]) {
-    let id = slug(place.en) || `n${place.n}`;
-    if (places.has(id)) id += `-${slug(place.city)}`;
-    if (places.has(id)) id += `-${place.n}`;
-    places.set(id, place);
+    places.set(placeId(place, places), place);
   }
   return places;
 }

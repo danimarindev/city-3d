@@ -1,9 +1,9 @@
 /** Finds the landmarks most in need of a model: famous places that are missing, too plain or of the wrong height. */
-import { mkdirSync, writeFileSync } from "node:fs";
-import { dirname } from "node:path";
-import { landmarkFile } from "../../src/lib/city-maker/landmark-files";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { gunzipSync } from "node:zlib";
 import { UNIT, unpack } from "../../src/lib/city-maker/landmarks";
-import { modelled, readPlaces, readRows } from "./places";
+import { modelled, OUT, readPlaces, readRows } from "./places";
 
 /** Fewer triangles than this are a few plain blocks. */
 const PLAIN = 400;
@@ -55,9 +55,9 @@ async function wikidata(ids: string[]) {
   return facts;
 }
 
-async function shape(id: string, drawn: boolean): Promise<Shape> {
+function shape(id: string, drawn: boolean): Shape {
   let triangles = 0, top = 0;
-  for (const piece of drawn ? unpack(await landmarkFile(`${id}.bin`)) : []) {
+  for (const piece of drawn ? unpack(new Uint8Array(gunzipSync(readFileSync(join(OUT, `${id}.bin`))))) : []) {
     triangles += piece.paint.length;
     for (let i = 1; i < piece.points.length; i += 3) top = Math.max(top, piece.points[i] * UNIT);
   }
@@ -75,7 +75,7 @@ export async function audit(out: string, show: number) {
   const wrong: Found[] = [], missing: Found[] = [], unknown: Found[] = [];
   for (const [id, , , city, , , , drawn] of readRows()) {
     if (ours.has(id)) continue;
-    const fact = facts.get(places.get(id)?.q ?? ""), problem = judge(await shape(id, !!drawn), fact ?? {});
+    const fact = facts.get(places.get(id)?.q ?? ""), problem = judge(shape(id, !!drawn), fact ?? {});
     if (problem) (!fact ? unknown : drawn ? wrong : missing).push({ ...problem, id, city, fame: fact?.fame });
   }
   for (const list of [wrong, missing]) list.sort((a, b) => b.score - a.score || a.id.localeCompare(b.id));

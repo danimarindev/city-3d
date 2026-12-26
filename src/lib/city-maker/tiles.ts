@@ -8,7 +8,7 @@ import { clip, slice } from "./clip";
 import { decksOf, type Decks } from "./decks";
 import { surveyor, type HeightTile } from "./heights";
 import { overlapsLandmark } from "./landmark-mask";
-import { covered, type ReadLandmark, type Solid } from "./landmarks";
+import { covered, type LandmarkSource, type Solid } from "./landmarks";
 import { markingsOf, type Markings } from "./markings";
 import { nameSports, SPORT } from "./pitches";
 import { between, inside } from "./geometry";
@@ -277,8 +277,8 @@ function stack(blocks: Block[]) {
   }
 }
 
-export async function loadCity(area: Area, signal: AbortSignal, read?: ReadLandmark, local?: ReadTile, heights?: Promise<HeightTile[] | undefined>) {
-  const [map, known] = await Promise.all([downloadCity(area, signal, read, local), heights]);
+export async function loadCity(area: Area, signal: AbortSignal, source?: LandmarkSource, local?: ReadTile, heights?: Promise<HeightTile[] | undefined>) {
+  const [map, known] = await Promise.all([downloadCity(area, signal, source, local), heights]);
   return decodeCity({ ...map, heights: known }, signal);
 }
 

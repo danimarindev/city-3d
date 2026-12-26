@@ -1,13 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { EXAMPLES } from "../src/lib/city-maker/area";
-import { landmarkFile, tileFile } from "../src/lib/city-maker/landmark-files";
+import { tileFile } from "../src/lib/city-maker/landmark-files";
 import { loadCity } from "../src/lib/city-maker/tiles";
 import { buildingMesh } from "../src/lib/city-maker/buildings";
+import { diskLandmarks } from "./disk-landmarks";
 
 test("the two halves of a Granollers building share height, footprint and wall colour", async () => {
   const spot = EXAMPLES.find(({ name }) => name === "Granollers")!;
-  const city = await loadCity({ ...spot, size: 1000, look: "day" }, new AbortController().signal, landmarkFile, tileFile);
+  const city = await loadCity({ ...spot, size: 1000, look: "day" }, new AbortController().signal, diskLandmarks, tileFile);
   // This 41 m edge lies along the boundary of tiles 8295/6105 and 8295/6106.
   const halves = city.blocks.filter(({ rings: [{ pts, wall }] }) =>
     pts.some(([x, z], i) => {

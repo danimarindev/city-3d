@@ -2,13 +2,14 @@
 
 # Landmarks
 
-City 3D knows 1041 landmarks. They get their shape in one of three ways:
+City 3D knows 224070 landmarks, including squares, parks, markets, bridges and stadiums. 49547 of them have a model of their own.
 
 | Shape | Landmarks |
 | --- | --- |
 | [Modelled by us](#modelled-by-us) | 58 |
 | [Built from map data](#built-from-map-data) | 772 |
-| [Search only](#search-only) | 211 |
+| [Search only](#search-only) | 221 |
+| [Found in 137 map extracts](#found-in-map-extracts) | 48717 models and 174302 other places |
 
 To add or improve one, follow the [landmark guide](tools/landmarks/README.md).
 
@@ -885,6 +886,7 @@ These can be found in the search but have no model of their own. The scene shows
 | Carthage | Ruinas de Cartago | Túnez | `carthage` |
 | Casamatas del Bock | Casamatas del Bock | Luxemburgo | `casamatas-del-bock` |
 | Castle of the Moors | Castillo de los Moros | Sintra | `castle-of-the-moors` |
+| Central Park | Central Park | Nueva York | `central-park` |
 | Cerro de la Gloria | Monumento al Ejército de los Andes | Mendoza | `cerro-de-la-gloria` |
 | Chan Chan | Chan Chan | Trujillo | `chan-chan` |
 | Chavin de Huantar | Chavín de Huántar | Áncash | `chavin-de-huantar` |
@@ -901,6 +903,7 @@ These can be found in the search but have no model of their own. The scene shows
 | Colossi of Memnon | Colosos de Memnón | Luxor | `colossi-of-memnon` |
 | Conciergerie | Conciergerie | París | `conciergerie` |
 | Copán | Ruinas de Copán | Copán | `copan` |
+| Covent Garden Market | Mercado de Covent Garden | Londres | `covent-garden-market` |
 | Cristo Rei of Dili | Cristo Rei de Dili | Dili | `cristo-rei-of-dili` |
 | Cueva de las Manos | Cueva de las Manos | Santa Cruz | `cueva-de-las-manos` |
 | Cyrene | Cirene | Shahhat | `cyrene` |
@@ -913,6 +916,7 @@ These can be found in the search but have no model of their own. The scene shows
 | El Fuerte de Samaipata | Fuerte de Samaipata | Santa Cruz | `el-fuerte-de-samaipata` |
 | El Panecillo | Virgen del Panecillo | Quito | `el-panecillo` |
 | El Peñón de Guatapé | Piedra del Peñol | Guatapé | `el-penon-de-guatape` |
+| El Retiro Park | Parque del Retiro | Madrid | `el-retiro-park` |
 | Elephanta Caves | Cuevas de Elefanta | Bombay | `elephanta-caves` |
 | Ellora Caves | Cuevas de Ellora | Maharashtra | `ellora-caves` |
 | Escadaria Selarón | Escalera de Selarón | Río de Janeiro | `escadaria-selaron` |
@@ -927,6 +931,7 @@ These can be found in the search but have no model of their own. The scene shows
 | Gëlle Fra | Gëlle Fra | Luxemburgo | `gelle-fra` |
 | George Washington House | George Washington House | Bridgetown | `george-washington-house` |
 | Golden Bridge | Puente Dorado | Da Nang | `golden-bridge` |
+| Gran Vía | Gran Vía | Madrid | `gran-via` |
 | Grand Bazaar | Gran Bazar | Estambul | `grand-bazaar` |
 | Great Pyramid of Cholula | Gran Pirámide de Cholula | Puebla | `great-pyramid-of-cholula` |
 | Great Zimbabwe | Gran Zimbabue | Masvingo | `great-zimbabwe` |
@@ -958,6 +963,8 @@ These can be found in the search but have no model of their own. The scene shows
 | Kyaiktiyo Pagoda | Roca Dorada | Kyaiktiyo | `kyaiktiyo-pagoda` |
 | Kyiv Pechersk Lavra | Monasterio de las Cuevas | Kiev | `kyiv-pechersk-lavra` |
 | L'Anse aux Meadows | L'Anse aux Meadows | Terranova | `l-anse-aux-meadows` |
+| La Boqueria Market | Mercado de la Boquería | Barcelona | `la-boqueria-market` |
+| La Rambla | La Rambla | Barcelona | `la-rambla` |
 | La Santísima Trinidad de Paraná | Misión de la Santísima Trinidad | Itapúa | `la-santisima-trinidad-de-parana` |
 | Lahore Fort | Fuerte de Lahore | Lahore | `lahore-fort` |
 | Lalbagh Fort | Fuerte de Lalbagh | Daca | `lalbagh-fort` |
@@ -1001,12 +1008,14 @@ These can be found in the search but have no model of their own. The scene shows
 | Philae | Templo de Filae | Asuán | `philae` |
 | Piazza Navona | Plaza Navona | Roma | `piazza-navona` |
 | Pingyao | Ciudad antigua de Pingyao | Shanxi | `pingyao` |
+| Plaza Mayor | Plaza Mayor | Madrid | `plaza-mayor` |
 | Pompey's Pillar | Columna de Pompeyo | Alejandría | `pompey-s-pillar` |
 | Pont Alexandre III | Puente Alejandro III | París | `pont-alexandre-iii` |
 | Pont Neuf | Pont Neuf | París | `pont-neuf` |
 | Port Arthur | Sitio histórico de Port Arthur | Tasmania | `port-arthur` |
 | Potemkin Stairs | Escalera Potemkin | Odesa | `potemkin-stairs` |
 | Puente Romano | Puente Romano | Córdoba | `puente-romano` |
+| Puerta del Sol | Puerta del Sol | Madrid | `puerta-del-sol` |
 | Pukará de Quitor | Pukará de Quitor | San Pedro de Atacama | `pukara-de-quitor` |
 | Pulemelei Mound | Montículo Pulemelei | Savai'i | `pulemelei-mound` |
 | Pura Luhur | Templo de Uluwatu | Bali | `pura-luhur` |
@@ -1031,6 +1040,7 @@ These can be found in the search but have no model of their own. The scene shows
 | Sebilj | Sebilj | Sarajevo | `sebilj` |
 | Senegambian stone circles | Círculos de piedra de Wassu | Wassu | `senegambian-stone-circles` |
 | Shah-i-Zinda | Shah-i-Zinda | Samarcanda | `shah-i-zinda` |
+| Shibuya Crossing | Cruce de Shibuya | Tokio | `shibuya-crossing` |
 | Shirakawa | Aldea de Shirakawa-go | Gifu | `shirakawa` |
 | Shoes on the Danube Bank | Zapatos en el Danubio | Budapest | `shoes-on-the-danube-bank` |
 | Sibelius Monument | Monumento a Sibelius | Helsinki | `sibelius-monument` |
@@ -1061,6 +1071,7 @@ These can be found in the search but have no model of their own. The scene shows
 | Tiwanaku | Puerta del Sol de Tiwanaku | La Paz | `tiwanaku` |
 | Tombs of the Kings | Tumbas de los Reyes | Pafos | `tombs-of-the-kings` |
 | Trevi Fountain | Fontana di Trevi | Roma | `trevi-fountain` |
+| Tuileries Garden | Jardín de las Tullerías | París | `tuileries-garden` |
 | Tyre Hippodrome | Hipódromo de Tiro | Tiro | `tyre-hippodrome` |
 | U Bein Bridge | Puente U Bein | Amarapura | `u-bein-bridge` |
 | Valley of the Kings | Valle de los Reyes | Luxor | `valley-of-the-kings` |
@@ -1073,3 +1084,147 @@ These can be found in the search but have no model of their own. The scene shows
 | Yungang Grottoes | Grutas de Yungang | Datong | `yungang-grottoes` |
 | Zubarah | Fuerte de Al Zubarah | Al Zubarah | `zubarah` |
 | Zuma Rock | Roca Zuma | Abuya | `zuma-rock` |
+
+## Found in map extracts
+
+A program looked for named places with a Wikipedia article, a Wikidata entry or a heritage listing in extracts of OpenStreetMap: all of Europe, country by country, from [Geofabrik](https://download.geofabrik.de/), and cities of the other continents from [BBBike](https://download.bbbike.org/osm/bbbike/). Buildings mapped with enough detail have a model. The others, such as parks, squares and ruins, can be found in the search and only have a view. To see the names, open the lists in [`data/extracts`](data/extracts) or run `bun run landmark find <name>`.
+
+| Extract | With a model | With a view |
+| --- | --- | --- |
+| Adelaide | 29 | 34 |
+| albania | 36 | 337 |
+| Albuquerque | 23 | 59 |
+| Alexandria | 2 | 29 |
+| andorra | 3 | 70 |
+| Auckland | 86 | 126 |
+| Austin | 59 | 70 |
+| austria | 1392 | 5245 |
+| azores | 10 | 181 |
+| Baghdad | 35 | 40 |
+| Baku | 41 | 92 |
+| Bangkok | 69 | 729 |
+| Beijing | 59 | 222 |
+| Beirut | 8 | 41 |
+| belarus | 620 | 937 |
+| belgium | 546 | 3706 |
+| Berkeley | 70 | 80 |
+| Bogota | 30 | 239 |
+| Bombay | 15 | 107 |
+| bosnia-herzegovina | 50 | 321 |
+| Boulder | 18 | 12 |
+| Brisbane | 38 | 90 |
+| BuenosAires | 50 | 366 |
+| bulgaria | 117 | 827 |
+| Cairo | 25 | 89 |
+| Calgary | 42 | 46 |
+| CambridgeMa | 188 | 362 |
+| canary-islands | 71 | 297 |
+| Canberra | 14 | 29 |
+| CapeTown | 43 | 79 |
+| central-fed-district | 709 | 973 |
+| Chicago | 362 | 703 |
+| Corvallis | 11 | 8 |
+| CraterLake | 2 | 17 |
+| croatia | 213 | 793 |
+| Curitiba | 8 | 72 |
+| Cusco | 1 | 26 |
+| cyprus | 20 | 107 |
+| czech-republic | 2000 | 3217 |
+| Dallas | 35 | 54 |
+| Damaskus | 4 | 77 |
+| Davis | 2 | 4 |
+| denmark | 376 | 3279 |
+| Denver | 61 | 49 |
+| estonia | 238 | 435 |
+| Eugene | 14 | 20 |
+| faroe-islands | 1 | 29 |
+| finland | 656 | 2011 |
+| FortCollins | 2 | 4 |
+| france | 3397 | 25875 |
+| georgia | 128 | 278 |
+| germany | 12351 | 28984 |
+| greece | 181 | 963 |
+| guernsey-jersey | 6 | 62 |
+| Halifax | 12 | 60 |
+| hungary | 314 | 1524 |
+| Huntsville | 4 | 20 |
+| iceland | 37 | 124 |
+| ireland-and-northern-ireland | 382 | 1145 |
+| isle-of-man | 13 | 80 |
+| italy | 4136 | 16217 |
+| Jerusalem | 36 | 163 |
+| Johannesburg | 28 | 73 |
+| kosovo | 6 | 102 |
+| LaPaz | 6 | 46 |
+| LaPlata | 7 | 19 |
+| latvia | 127 | 252 |
+| liechtenstein | 8 | 30 |
+| Lima | 38 | 181 |
+| lithuania | 129 | 2557 |
+| LosAngeles | 349 | 172 |
+| luxembourg | 39 | 464 |
+| macedonia | 13 | 553 |
+| Madison | 36 | 65 |
+| malta | 33 | 235 |
+| Melbourne | 61 | 143 |
+| Memphis | 15 | 39 |
+| MexicoCity | 58 | 167 |
+| Miami | 82 | 60 |
+| moldova | 50 | 173 |
+| montenegro | 14 | 100 |
+| Montevideo | 28 | 155 |
+| Montreal | 62 | 170 |
+| netherlands | 590 | 5057 |
+| NewDelhi | 23 | 162 |
+| NewOrleans | 40 | 66 |
+| NewYork | 792 | 688 |
+| north-caucasus-fed-district | 16 | 105 |
+| northwestern-fed-district | 481 | 1026 |
+| norway | 401 | 1586 |
+| Orlando | 52 | 109 |
+| Ottawa | 107 | 106 |
+| PaloAlto | 23 | 41 |
+| Perth | 66 | 112 |
+| Philadelphia | 210 | 188 |
+| PhnomPenh | 0 | 17 |
+| poland | 2747 | 10024 |
+| Portland | 93 | 208 |
+| PortlandME | 6 | 71 |
+| PortoAlegre | 26 | 83 |
+| portugal | 378 | 2328 |
+| Providence | 20 | 53 |
+| RiodeJaneiro | 41 | 180 |
+| romania | 336 | 1124 |
+| Sacramento | 17 | 24 |
+| Saigon | 11 | 46 |
+| SanFrancisco | 140 | 99 |
+| SanJose | 84 | 67 |
+| SantaBarbara | 10 | 20 |
+| SantaCruz | 3 | 21 |
+| Santiago | 94 | 347 |
+| Seattle | 163 | 156 |
+| Seoul | 64 | 218 |
+| serbia | 181 | 1371 |
+| Singapore | 253 | 355 |
+| slovakia | 391 | 811 |
+| slovenia | 729 | 532 |
+| south-fed-district | 81 | 272 |
+| spain | 3236 | 13149 |
+| Stockton | 0 | 1 |
+| Sucre | 1 | 7 |
+| sweden | 696 | 2831 |
+| switzerland | 673 | 2081 |
+| Sydney | 126 | 210 |
+| Tehran | 15 | 85 |
+| Tokyo | 273 | 1359 |
+| Toronto | 359 | 303 |
+| Tucson | 10 | 21 |
+| turkey | 182 | 2326 |
+| ukraine | 625 | 2077 |
+| UlanBator | 6 | 20 |
+| united-kingdom | 2627 | 13202 |
+| Vancouver | 109 | 129 |
+| Victoria | 17 | 31 |
+| volga-fed-district | 211 | 410 |
+| WashingtonDC | 154 | 362 |
+| Waterloo | 38 | 34 |

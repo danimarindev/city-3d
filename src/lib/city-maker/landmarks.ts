@@ -3,7 +3,7 @@ import { project, type Area } from "./area";
 import type { Pt } from "./tiles";
 
 /**
- * Prebuilt monuments from public/projects/landmarks. Each file holds one or more
+ * Prebuilt monuments. Each file holds one or more
  * pieces; a piece is a building that takes the place of those of the map under its `mask`.
  */
 export type Landmark = {
@@ -20,15 +20,22 @@ export type Crown = { x: number; y: number; z: number; r: number };
  * `face` is where its front looks, in degrees clockwise from north, and `at` its middle.
  */
 export type Solid = { mask: Pt[][]; points: Float32Array; index: Uint16Array; paint: Uint8Array; colors: string[]; long?: boolean; trees?: Crown[]; face?: number; at?: Pt };
-/** How to read a file of public/projects/landmarks: the page asks for it and the server has it on disk. Files end in .bin and are compressed on the way: this gives the plain bytes. */
-export type ReadLandmark = (file: string, signal: AbortSignal) => Promise<Uint8Array<ArrayBuffer>>;
+/** Where the monuments come from: the page asks the server, and the server its database. */
+export type LandmarkSource = {
+  /** Those that a square may show. */
+  near: (area: Pick<Area, "lat" | "lon" | "size">, signal: AbortSignal) => Promise<Locations>;
+  /** A file, without its compression. */
+  model: (id: string, signal: AbortSignal) => Promise<Uint8Array<ArrayBuffer>>;
+};
+/** `reach` is how far it goes from its place, in metres. */
+export type Locations = [id: string, lat: number, lon: number, reach: number][];
 
 /** Colour of the panes: they follow the look, and shine at night. */
 export const GLASS = "glass";
 /** Unit of the coordinates in the files, in metres. */
 export const UNIT = 0.05;
 
-type Row = [id: string, name: string, spanish: string, city: string, lat: number, lon: number, size: number, drawn: 0 | 1];
+export type Row = [id: string, name: string, spanish: string, city: string, lat: number, lon: number, size: number, drawn: 0 | 1];
 export const fromRows = (rows: Row[]) =>
   rows.map(([id, name, spanish, city, lat, lon, size, drawn]): Landmark => ({ id, name, spanish, city, lat, lon, size, drawn: !!drawn }));
 
@@ -68,29 +75,19 @@ function trim(solid: Solid, half: number): Solid {
   return { ...solid, points: Float32Array.from(points), index: Uint16Array.from({ length: points.length / 3 }, (_, i) => i), paint: Uint8Array.from(paint) };
 }
 
-export const readIndex = async (read: ReadLandmark, signal: AbortSignal) =>
-  fromRows(JSON.parse(new TextDecoder().decode(await read("index.json", signal))));
-
-export type Locations = [id: string, lat: number, lon: number, reach: number][];
-
-async function locations(read: ReadLandmark, signal: AbortSignal): Promise<Locations> {
-  const all = await readIndex(read, signal);
-  return all.filter((l) => l.drawn).map(({ id, lat, lon }) => [id, lat, lon, 1500]);
-}
-
 /** The monuments inside a square. The city is still fine without them. */
 export async function loadLandmarks(
-  area: Pick<Area, "lat" | "lon" | "size">, read: ReadLandmark, signal: AbortSignal, index = locations(read, signal),
+  area: Pick<Area, "lat" | "lon" | "size">, source: LandmarkSource, signal: AbortSignal,
 ) {
   let missingLandmarks = false;
   const half = area.size / 2;
-  const near = (await index.catch(() => { missingLandmarks = true; return []; })).flatMap(([id, lat, lon, reach]) => {
+  const near = (await source.near(area, signal).catch(() => { missingLandmarks = true; return []; })).flatMap(([id, lat, lon, reach]) => {
     const at = project(area, { lat, lon });
     return Math.max(Math.abs(at[0]), Math.abs(at[1])) <= half + reach ? [{ id, at }] : [];
   });
   const files = await Promise.all(near.map(async ({ id, at: [x, z] }) => {
     try {
-      return unpack(await read(`${id}.bin`, signal)).flatMap(({ points, mask, long, trees, ...rest }) => {
+      return unpack(await source.model(id, signal)).flatMap(({ points, mask, long, trees, ...rest }) => {
         const placed = new Float32Array(points.length);
         let most = 0;
         for (let i = 0; i < points.length; i += 3) {

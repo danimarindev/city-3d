@@ -27,6 +27,8 @@ COPY src ./src
 COPY public ./public
 COPY fonts ./fonts
 COPY --from=build --chown=node:node /app/.next ./.next
+# All the landmarks, which the build has put together from data.
+COPY --from=build /app/build/landmarks.sqlite ./build/landmarks.sqlite
 USER node
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 CMD curl -fsS -o /dev/null http://127.0.0.1:3000/city || exit 1

@@ -148,7 +148,7 @@ export function draw(m: Model, b: Building, around: Around): boolean {
   }
   const { tall, warm, covered, parent, hero } = around;
   const t = b.tags, up = parent?.tags ?? {};
-  const kind = kindOf({ ...t, "name:en": t["name:en"] ?? up["name:en"], building: t.building ?? up.building ?? "", name: `${t.name ?? ""} ${up.name ?? ""}`, religion: t.religion ?? up.religion });
+  const kind = kindOf({ ...t, "name:en": t["name:en"] ?? up["name:en"], building: t.building ?? up.building ?? "", name: `${t.name ?? ""} ${up.name ?? ""}`, religion: t.religion ?? up.religion, historic: t.historic ?? up.historic });
   const footprint = b.polygons.reduce((s, p) => s + Math.abs(area(p.outer)), 0);
   const levels = metres(t["building:levels"]), roofLevels = metres(t["roof:levels"]) ?? 0;
   const base = metres(t.min_height) ?? (metres(t["building:min_level"]) ?? 0) * 3.4;
