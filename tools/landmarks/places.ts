@@ -44,10 +44,13 @@ export const loadModel = async (id: string) => ((await import(`./models/${id}.ts
 /** Where the front of a monument from the map looks, and the square that suits it, when the guesses below fail. */
 const views: Record<string, { face?: number; size?: number }> = json(join(import.meta.dirname, "views.json"));
 
-export function build(id: string, it: Monument): Part {
-  const model = new Model();
-  it.build(model);
-  return { model, mask: it.mask, long: it.long, face: views[id]?.face ?? it.face };
+/** The pieces of a model. Only the first one says where the front is. */
+export function build(id: string, it: Monument): Part[] {
+  return [it, ...(it.more ?? [])].map(({ mask, long, build }, i) => {
+    const model = new Model();
+    build(model);
+    return { model, mask, long, face: i ? undefined : views[id]?.face ?? it.face };
+  });
 }
 
 /** The plain bytes of a file, or nothing if it is not there yet. */

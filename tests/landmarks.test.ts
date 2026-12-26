@@ -45,7 +45,7 @@ test("the files of our models match their code: run bun run landmark bake <id>",
     assert.ok(row?.drawn, `${id} is not in the index`);
     assert.deepEqual([row.lat, row.lon], [+it.lat.toFixed(5), +it.lon.toFixed(5)], id);
     if (it.size) assert.equal(row.size, it.size, id);
-    const { data } = pack([build(id, it)]);
+    const { data } = pack(build(id, it));
     assert.ok(gunzipSync(data).equals(await model(id)), `${id}.bin is not what its model makes`);
   }
 });

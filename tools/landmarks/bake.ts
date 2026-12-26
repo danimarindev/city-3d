@@ -68,7 +68,7 @@ const rows: Row[] = [];
 let bytes = 0, most = 0;
 for (const [id, place] of ids) {
   const it = made.get(id);
-  const parts = it ? [build(id, it)] : fromMap(place, own.get(place) ?? [], sites[place.n]);
+  const parts = it ? build(id, it) : fromMap(place, own.get(place) ?? [], sites[place.n]);
   const saved = save(id, place, parts, it, out);
   rows.push(saved.row);
   bytes += saved.bytes;

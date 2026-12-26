@@ -38,6 +38,10 @@ Everything goes to `.tmp/extracts/`. Files download one at a time and are delete
 
 The catalogue includes parks, squares, markets and streets. Use step 1 below and stop there when the regular 3D map is enough. Pick a point that frames the scene well. For a wider view, set the place's `size` in `views.json` before adding it. For open spaces, an empty array under the new place number in `sites.json` prevents a future rebuild from selecting a nearby building.
 
+## Choose a landmark
+
+`bun run landmark audit` lists the ones that most need work and writes the whole list to `.tmp/landmark-audit.md`. It compares each shape with its height in Wikidata and with how well known the place is. Treat it as a hint: Wikidata has mistakes, and a plain shape is right for a plain building.
+
 ## Add or improve a model
 
 You only need Bun and the dependencies of the project. Run these commands from the root of the repository.
@@ -74,6 +78,8 @@ You only need Bun and the dependencies of the project. Run these commands from t
 - Units are metres. x goes east, y goes up and z goes south, from the `lat` and `lon` of the model.
 - [`model.ts`](model.ts) has the shapes, such as boxes, domes, arcades and beams. [`landmark.ts`](landmark.ts) explains the settings of a model.
 - `mask` is the outline on the ground where the buildings of the map are taken away.
+- A place with several buildings can have `more` pieces. Each one stands at its own height on a slope, and `long` ones, such as walls, follow the ground. See [`alhambra.ts`](models/alhambra.ts).
+- Outlines taken from OpenStreetMap go in `outlines/<id>.json`, apart from the code, because they have another license.
 - The colour `"glass"` makes panes that follow the style of the scene and shine at night.
 - [`washington-monument.ts`](models/washington-monument.ts) is a short example to start from.
 - A file can take up to 150 kB. Most need much less.
@@ -109,6 +115,6 @@ The published files of places 1–120 also used extra OpenStreetMap tags, such a
 
 ## License
 
-The models in `models/`, the files made from them and the tools are under the [MIT License](../../LICENSE).
+The models in `models/`, the files made from them and the tools are under the [MIT License](../../LICENSE), except for the outlines that some of them take from `outlines/`.
 
-The geometry built from map data uses © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) and [Overture Maps Foundation](https://docs.overturemaps.org/attribution/). That landmark database and the feature selections in `sites.json` are available under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/).
+The geometry built from map data uses © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) and [Overture Maps Foundation](https://docs.overturemaps.org/attribution/). That landmark database, the feature selections in `sites.json` and the outlines in `outlines/` are available under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/).

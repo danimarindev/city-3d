@@ -2,6 +2,7 @@
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { areaQuery, onMap } from "../../src/lib/city-maker/area";
+import { audit } from "./audit";
 import { writeList } from "./list";
 import { preview } from "./preview";
 import { packNames, packRows, takeOut } from "./packs";
@@ -20,7 +21,9 @@ bun run landmark preview <id> [zoom]
 bun run landmark bake <id>
     Writes the file that the app loads, its row of the index and LANDMARKS.md.
 bun run landmark list
-    Writes LANDMARKS.md again.`;
+    Writes LANDMARKS.md again.
+bun run landmark audit [how many]
+    Asks Wikidata which landmarks most need a model and writes them to .tmp/landmark-audit.md.`;
 
 const fail = (text: string): never => {
   console.error(text);
@@ -103,11 +106,16 @@ export default monument({
   await preview(id, out, zoom);
   console.log(out);
 } else if (command === "bake") {
-  const it = await model(), { row, triangles, bytes } = save(id, place(), [build(id, it)], it);
+  const it = await model(), { row, triangles, bytes } = save(id, place(), build(id, it), it);
   if (!triangles) fail(`${id} is empty.`);
   writeRows(readRows().map((r) => (r[0] === id ? row : r)));
   writeList();
   console.log(`${id}: ${triangles} triangles, ${(bytes / 1000).toFixed(1)} kB. With bun run dev, see it at
 http://localhost:3000/city?${areaQuery({ name: row[1], lat: row[4], lon: row[5], size: row[6], look: "day" })}`);
 } else if (command === "list") writeList();
+else if (command === "audit") {
+  const show = Number(args[0] ?? 25);
+  if (!Number.isInteger(show) || show < 1) fail(HELP);
+  await audit(join(".tmp", "landmark-audit.md"), show);
+}
 else fail(HELP);
