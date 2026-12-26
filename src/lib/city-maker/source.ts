@@ -12,9 +12,16 @@ export const SOURCE = "https://tiles.openfreemap.org/planet";
 export const MONUMENTS = `${CITY_RESOURCES}/monuments`;
 const WAIT = 8000;
 
-async function monumentLocations(signal: AbortSignal): Promise<Locations> {
-  const bytes = await fetchWithin(MONUMENTS, 3500, signal);
-  return JSON.parse(new TextDecoder().decode(bytes));
+let monuments: Promise<Locations> | undefined;
+/** The same list for every city: it is asked for once, and going to another city does not cancel it. */
+function monumentLocations() {
+  monuments ??= fetchWithin(MONUMENTS, 3500)
+    .then((bytes) => JSON.parse(new TextDecoder().decode(bytes)) as Locations)
+    .catch((error) => {
+      monuments = undefined;
+      throw error;
+    });
+  return monuments;
 }
 
 /** Spread retries after an outage, and respect rate limits. */
@@ -87,7 +94,7 @@ export async function landmarkBytes(file: string, signal: AbortSignal) {
 }
 
 export async function downloadCity({ lat, lon, size }: Area, signal: AbortSignal, read?: ReadLandmark, local = localTile) {
-  const monuments = loadLandmarks({ lat, lon, size }, read ?? landmarkBytes, signal, read ? undefined : monumentLocations(signal));
+  const monuments = loadLandmarks({ lat, lon, size }, read ?? landmarkBytes, signal, read ? undefined : monumentLocations());
   const first = hasTiles({ lat, lon, size }) ? local : undefined;
   const n = 2 ** 14;
   const [cx, cy] = mercator({ lat, lon }).map((v) => v * n);

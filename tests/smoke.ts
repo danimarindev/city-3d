@@ -40,6 +40,12 @@ try {
     assert.equal(headers.get("x-frame-options"), "SAMEORIGIN", path);
     assert.equal(headers.get("x-powered-by"), null, path);
   }
+  for (const path of ["/projects/landmarks/eiffel-tower.bin", "/projects/tiles/8296-5636.pbf"]) {
+    const { headers, status } = await fetch(home + path);
+    assert.equal(status, 200, path);
+    assert.match(headers.get("cache-control") ?? "", /max-age=86400/, path);
+    assert.equal(headers.get("x-content-type-options"), "nosniff", path);
+  }
   const optimizer = await fetch(`${home}/_next/image?url=%2Fcity%2Fprojects%2Fcity.jpg&w=640&q=75`);
   assert.equal(optimizer.status, 404, "The image optimizer is closed");
   console.log("The built app sends the expected headers.");
