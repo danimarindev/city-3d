@@ -1,6 +1,9 @@
 import { CITY_RESOURCES } from "@/lib/city-path";
 import type { Area } from "@/lib/city-maker/area";
 import { renderCard } from "@/lib/city-maker/card";
+import { tilePixels } from "@/lib/city-maker/card-ink";
+import { fetchTerrain } from "@/lib/city-maker/elevation";
+import { applyTerrain } from "@/lib/city-maker/prepare";
 import { parseCard } from "@/lib/city-maker/card-url";
 import { landmarkFile, tileFile } from "@/lib/city-maker/landmark-files";
 import { loadCity } from "@/lib/city-maker/tiles";
@@ -13,8 +16,9 @@ const TILES_MS = 5000;
 /** X does not wait much longer for a picture. */
 const PATIENCE_MS = 8000;
 
-const done = new Map<string, Buffer>();
-const working = new Map<string, Promise<Buffer>>();
+type Card = { jpg: Buffer; flat: boolean };
+const done = new Map<string, Card>();
+const working = new Map<string, Promise<Card>>();
 const queue: (() => void)[] = [];
 let busy = false;
 
@@ -33,8 +37,12 @@ async function draw(area: Area) {
   busy = true;
   try {
     // The race also covers what the signal does not reach.
-    const city = await Promise.race([loadCity(area, AbortSignal.timeout(TILES_MS), landmarkFile, tileFile), late(TILES_MS, "Map data")]);
-    return await renderCard(city, area);
+    const [city, terrain] = await Promise.all([
+      Promise.race([loadCity(area, AbortSignal.timeout(TILES_MS), landmarkFile, tileFile), late(TILES_MS, "Map data")]),
+      fetchTerrain(area, 128, AbortSignal.timeout(3000), tilePixels).catch(() => undefined),
+    ]);
+    if (terrain) applyTerrain(city, terrain);
+    return { jpg: await renderCard(city, area), flat: !terrain };
   } finally {
     const next = queue.shift();
     if (next) next();
@@ -42,7 +50,7 @@ async function draw(area: Area) {
   }
 }
 
-function card(file: string, area: Area): Promise<Buffer> {
+function card(file: string, area: Area): Promise<Card> {
   const ready = done.get(file);
   if (ready) {
     // Back to the end: the first one is always the least used.
@@ -53,10 +61,12 @@ function card(file: string, area: Area): Promise<Buffer> {
   const started = working.get(file);
   if (started) return started;
   const job = draw(area)
-    .then((jpg) => {
-      done.set(file, jpg);
+    .then((result) => {
+      // Retry elevation on a later visit instead of retaining a temporary outage for a month.
+      if (result.flat) return result;
+      done.set(file, result);
       if (done.size > KEPT) done.delete(done.keys().next().value!);
-      return jpg;
+      return result;
     })
     .finally(() => working.delete(file));
   working.set(file, job);
@@ -70,12 +80,12 @@ export async function GET(request: Request, { params }: { params: Promise<{ file
     return new Response("Not found", { status: 404, headers: { "Cache-Control": "public, max-age=3600" } });
   }
   try {
-    const jpg = await Promise.race([card(file, area), late(PATIENCE_MS, "The card")]);
+    const { jpg, flat } = await Promise.race([card(file, area), late(PATIENCE_MS, "The card")]);
     return new Response(new Uint8Array(jpg), {
       headers: {
         "Content-Type": "image/jpeg",
         "Content-Length": `${jpg.length}`,
-        "Cache-Control": "public, max-age=86400, s-maxage=2592000",
+        "Cache-Control": flat ? "public, max-age=60" : "public, max-age=86400, s-maxage=2592000",
         "X-Content-Type-Options": "nosniff",
       },
     });

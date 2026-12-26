@@ -5,6 +5,7 @@ Turn a place on the map into a 3D model in your browser. [Try the live demo](htt
 ![The Eiffel Tower and the Seine in Snow mode](public/projects/city.jpg)
 
 - Search for any city or landmark on Earth, or pick a spot on the map.
+- Explore real terrain with level water, hillside buildings and a solid cutaway base.
 - Switch between Snow, Day, Sunset, Night and Blueprint.
 - Adjust the area from 250 m to 1.6 km across.
 - Save a PNG image or download the 3D model as a GLB file.
@@ -35,7 +36,9 @@ The app loads GTM after consent and remembers the choice on this origin. Visitor
 
 ## How it works
 
-Next.js, React and TypeScript power the app. MapLibre GL handles map selection. A worker decodes vector tiles with @mapbox/vector-tile and pbf, and Three.js renders the scene and exports GLB files. Sharp generates link previews on the server.
+Next.js, React and TypeScript power the app. MapLibre GL handles map selection. A worker decodes vector tiles with @mapbox/vector-tile and pbf, and Three.js renders the scene and exports GLB files. The browser downloads [Mapzen Terrain Tiles](https://github.com/tilezen/joerd/blob/master/docs/attribution.md) from AWS alongside the vector data. It smooths the joined elevation pixels and builds a grid of 96 segments per side on touch devices or 128 on desktop. Roads, paths and parks use the ground texture, so they follow the same triangles as the buildings and trees. If elevation is unavailable, the whole square falls back to flat ground.
+
+The interactive scene, saved PNG, GLB and link previews use the same terrain. A software renderer draws the previews on the server, with Sharp decoding the elevation tiles and encoding the JPEG. A preview drawn without elevation is cached for only a minute, so a later visit can pick up the terrain.
 
 ## Contributing
 

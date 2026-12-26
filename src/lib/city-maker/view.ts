@@ -12,11 +12,11 @@ export function quarter({ size, landmarks }: Pick<CityData, "size" | "landmarks"
 }
 
 /** Lower the eye a little for a monument, keeping the skyline clear of the rooftops. */
-export function openingView(city: Pick<CityData, "size" | "tallest" | "landmarks">) {
+export function openingView(city: Pick<CityData, "size" | "tallest" | "landmarks" | "terrain">) {
   const { size, tallest, landmarks } = city;
   const high = tallest / size;
   const monument = landmarks.length > 0;
-  const target = new Vector3(0, Math.min(tallest * 0.18, size * 0.06), 0);
+  const target = new Vector3(0, Math.max((city.terrain?.relief ?? 0) * 0.45, Math.min(tallest * 0.18, size * 0.06)), 0);
   const back = 1 + Math.max(0, high - (monument ? 0.4 : 0.35)) * 0.95;
   const eye = new Vector3(1.25, monument ? 1.24 : 1.45, 1.95).multiplyScalar(size * back).applyAxisAngle(new Vector3(0, 1, 0), (-quarter(city) * Math.PI) / 2).add(target);
   return { eye, target };

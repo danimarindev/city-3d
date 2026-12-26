@@ -1,4 +1,5 @@
 import * as T from "three";
+import { banksOf } from "./banks";
 import type { Uniforms } from "./facade";
 import type { Look } from "./looks";
 import type { Model } from "./prepare";
@@ -24,7 +25,7 @@ export function emptyModel(size: number): Model {
   const none = { ...speck(), tags: new Float64Array(0) };
   // Nothing hides the sky here. Working that out would hold a phone for as long as for a city.
   const shade = { cells: new Uint8Array(4), heights: new Float32Array(0), top: 1, size, side: 1 };
-  return { city, shell: speck(), marks: { ...speck(), index: null, tags: new Uint16Array(3), colors: ["#ffffff"] }, props: speck(), deck: none, trees: [{ x: 0, z: 0, r: 0.01, turn: 0, kind: "round" }], shade };
+  return { city, banks: banksOf(city), shell: speck(), marks: { ...speck(), index: null, tags: new Uint16Array(3), colors: ["#ffffff"] }, props: speck(), deck: none, trees: [{ x: 0, z: 0, r: 0.01, turn: 0, kind: "round" }], shade };
 }
 
 /** What an empty base does to the table: it touches it. Its shadow comes with the city. See tableShadow in shade.ts. */

@@ -1,10 +1,12 @@
 import type { Area } from "./area";
+import { fetchTerrain } from "./elevation";
 import type { Model } from "./prepare";
 import { downloadCity } from "./source";
 
 /** One worker per square: terminating it cancels even a long triangulation. */
 export async function modelFor(area: Area, signal: AbortSignal): Promise<Model> {
-  const maxTrees = matchMedia("(pointer: coarse)").matches ? 1500 : 3500;
+  const mobile = matchMedia("(pointer: coarse)").matches;
+  const maxTrees = mobile ? 1500 : 3500;
   let worker: Worker | undefined;
   try {
     worker = new Worker(new URL("./model.worker.ts", import.meta.url));
@@ -18,7 +20,8 @@ export async function modelFor(area: Area, signal: AbortSignal): Promise<Model> 
   let timer: ReturnType<typeof setTimeout> | undefined;
   let cancel: (() => void) | undefined;
   try {
-    const map = await downloadCity(area, signal);
+    const [data, terrain] = await Promise.all([downloadCity(area, signal), fetchTerrain(area, mobile ? 96 : 128, signal)]);
+    const map = { ...data, terrain };
     signal.throwIfAborted();
     const fallback = async () => (await import("./prepare")).prepare(map, maxTrees, signal);
     const running = worker;

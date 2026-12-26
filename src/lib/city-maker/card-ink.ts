@@ -1,5 +1,6 @@
 import { join } from "node:path";
 import sharp from "sharp";
+import type { DecodeTile } from "./elevation";
 import { coordinates, type Area } from "./area";
 
 // The fonts travel with the app, because servers have none. Only this backend reads them from files on a Mac.
@@ -8,6 +9,14 @@ process.env.PANGOCAIRO_BACKEND ??= "fontconfig";
 sharp.cache(false);
 // Leave CPU time for other requests while rendering cards.
 sharp.concurrency(1);
+
+/** Preserve the Terrarium colour channels as data. */
+export const tilePixels: DecodeTile = async (bytes, edge) => {
+  const { data, info } = await sharp(bytes, { limitInputPixels: edge * edge })
+    .ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  if (info.width !== edge || info.height !== edge || info.channels !== 4) throw new Error("Invalid Terrarium tile");
+  return data;
+};
 
 /**
  * A canvas for the server. It understands the calls that ground.ts makes, writes them down as SVG and

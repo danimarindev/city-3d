@@ -7,28 +7,33 @@ import type { Pt } from "./tiles";
  */
 export function mesher() {
   const position: number[] = [], normal: number[] = [], index: number[] = [], tags: number[] = [], uvs: number[] = [];
+  let elevation = 0;
   const push = (x: number, y: number, z: number, n: number[], tag: number, u = 0, v = 0) => {
-    position.push(x, y, z);
+    position.push(x, y + elevation, z);
     normal.push(n[0], n[1], n[2]);
     tags.push(tag);
     uvs.push(u, v);
     return position.length / 3 - 1;
   };
   return {
+    drape(getElevation: (x: number, z: number) => number) {
+      for (let i = 0; i < position.length; i += 3) position[i + 1] += getElevation(position[i], position[i + 2]);
+    },
+    setElevation(y: number) { elevation = y; },
     /**
      * Vertical face over the side a-b of a ring. Faces out of the shape, or into it when `inward`.
      * `windows` is the uv rectangle: from [0], [1] at the foot of a to [2], [3] at the top of b.
      */
-    wall(a: number[], b: number[], y0: number, y1: number, tag: number, inward = false, windows = [0, 0, 0, 0]) {
+    wall(a: number[], b: number[], y0: number, y1: number, tag: number, inward = false, windows = [0, 0, 0, 0], endLow = y0, endHigh = y1) {
       if (inward) [a, b] = [b, a];
       const dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz);
-      if (l < 0.01) return;
+      if (l < 0.0001) return;
       const n = [dz / l, 0, -dx / l];
       const [u0, v0, u1, v1] = windows;
       const i = push(a[0], y0, a[1], n, tag, u0, v0);
       push(a[0], y1, a[1], n, tag, u0, v1);
-      push(b[0], y1, b[1], n, tag, u1, v1);
-      push(b[0], y0, b[1], n, tag, u1, v0);
+      push(b[0], endHigh, b[1], n, tag, u1, v1);
+      push(b[0], endLow, b[1], n, tag, u1, v0);
       index.push(i, i + 1, i + 2, i, i + 2, i + 3);
     },
     /** Flat face of three or four corners, [x, y, z], turned away from the point `inside`. */

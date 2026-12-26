@@ -3,7 +3,7 @@ import type { MeshData } from "./mesh";
 export const INK = 0.8;
 
 /** The lines that a draughtsman would draw over the buildings, as pairs of points, and over the plinth. */
-export function outlines({ position: p, normal: n, index, tags }: MeshData, size: number, plinth: { side: number; top: number; bottom: number }) {
+export function outlines({ position: p, normal: n, index, tags }: MeshData, rim: ArrayLike<number>, plinth: { side: number; top: number; bottom: number }) {
   const out: number[] = [];
   const line = (a: number, b: number) => out.push(p[a * 3], p[a * 3 + 1], p[a * 3 + 2], p[b * 3], p[b * 3 + 1], p[b * 3 + 2]);
   for (let i = 0, last = -1; index && i < index.length; ) {
@@ -20,7 +20,10 @@ export function outlines({ position: p, normal: n, index, tags }: MeshData, size
       for (let k = 0; k < corners; k++) line(a + k, a + ((k + 1) % corners));
     }
   }
-  for (const [side, y] of [[size, 0], [plinth.side, plinth.top], [plinth.side, plinth.bottom]]) {
+  for (let i = 0; i < rim.length; i += 12) {
+    out.push(rim[i + 3], rim[i + 4], rim[i + 5], rim[i + 6], rim[i + 7], rim[i + 8]);
+  }
+  for (const [side, y] of [[plinth.side, plinth.top], [plinth.side, plinth.bottom]]) {
     const h = side / 2;
     for (const [x, z] of [[1, 1], [1, -1], [-1, -1], [-1, 1]]) out.push(x * h, y, z * h, z * h, y, -x * h);
   }

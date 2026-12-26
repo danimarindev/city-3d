@@ -2,7 +2,7 @@ import { CITY_RESOURCES } from "@/lib/city-path";
 import { LOOKS, onMap, SIZES, type Area } from "./area";
 
 /** Raise it when the drawing changes: X and Cloudflare keep the old pictures by their address. */
-const VERSION = 3;
+const VERSION = 4;
 
 /** The letters that the files in fonts/ can write. */
 const LATIN = "A-Za-zÀ-ÖØ-öø-ēĖ-īĮ-ķĹ-ľŁ-ňŊ-ōŐ-žƠơƯưȘ-țəẀ-ẅẠ-ỹ";
@@ -40,11 +40,8 @@ export function cardName(raw: string) {
   return name.slice(0, 40).join("").trim();
 }
 
-/**
- * Four decimals are 11 m. They are rounded from the five of the link, or the page and the crawler,
- * which only has the link, would ask for different cards. `|| 0` turns -0 into 0.
- */
-const degrees = (v: number) => (Math.round(Number(v.toFixed(5)) * 1e4) / 1e4 || 0).toFixed(4);
+/** Match shared coordinates. Rounding further can push a landmark outside the square. */
+const degrees = (v: number) => (Number(v.toFixed(5)) || 0).toFixed(5);
 const cardFile = ({ name, lat, lon, size, look }: Area) =>
   `${[VERSION, degrees(lat), degrees(lon), size, look, cardName(name)].join("_")}.jpg`;
 

@@ -1,3 +1,4 @@
+import type { Terrain } from "./elevation";
 import { CITY_RESOURCES } from "@/lib/city-path";
 import { EXAMPLES, mercator, worldSide, type Area } from "./area";
 import { loadLandmarks, type Locations, type ReadLandmark } from "./landmarks";
@@ -43,7 +44,7 @@ type Place = Pick<Area, "lat" | "lon" | "size">;
 export type ReadTile = (x: number, y: number, signal: AbortSignal) => Promise<Uint8Array<ArrayBuffer>>;
 const localTile: ReadTile = (x, y, signal) => fetchWithin(`${CITY_RESOURCES}/tiles/${x}-${y}.pbf`, 3500, signal);
 
-/** The local tiles cover up to 1 km. Card coordinates are rounded to four decimals. */
+/** The local tiles cover up to 1 km. */
 export function hasTiles({ lat, lon, size }: Place) {
   return size <= 1000 && EXAMPLES.some((spot) => Math.abs(spot.lat - lat) <= 0.00005 && Math.abs(spot.lon - lon) <= 0.00005);
 }
@@ -98,4 +99,4 @@ export async function downloadCity({ lat, lon, size }: Area, signal: AbortSignal
   const [tiles, landmarks] = await Promise.all([Promise.all(jobs), monuments]);
   return { lat, lon, size, cx, cy, metres, tiles, landmarks };
 }
-export type Download = Awaited<ReturnType<typeof downloadCity>>;
+export type Download = Awaited<ReturnType<typeof downloadCity>> & { terrain?: Terrain };

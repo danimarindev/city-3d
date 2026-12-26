@@ -1,3 +1,4 @@
+type Visible = (triangle: number, column: number, row: number, depth: number) => boolean;
 export type Breathe = () => Promise<void> | undefined;
 
 /** Lets the server answer other requests: awaited often, it gives way every 8 ms. */
@@ -19,17 +20,17 @@ export function breather(): Breathe {
  * linear on screen: the largest one wins. `owner`, if given, keeps the number of the winner.
  */
 export async function rasterise(
-  points: Float32Array, width: number, height: number, near: Float32Array, owner: Int32Array | undefined, breathe: Breathe,
+  points: Float32Array, width: number, height: number, near: Float32Array, owner: Int32Array | undefined, breathe: Breathe, visible?: Visible,
 ) {
   for (let t = 0; t < points.length / 9; t += 1024) {
     await breathe();
-    fillTriangles(points, width, height, near, owner, t, Math.min(t + 1024, points.length / 9));
+    fillTriangles(points, width, height, near, owner, t, Math.min(t + 1024, points.length / 9), visible);
   }
 }
 
 /** The same without pauses, for some of the triangles. */
 export function fillTriangles(
-  points: Float32Array, width: number, height: number, near: Float32Array, owner?: Int32Array, first = 0, end = points.length / 9,
+  points: Float32Array, width: number, height: number, near: Float32Array, owner?: Int32Array, first = 0, end = points.length / 9, visible?: Visible,
 ) {
   for (let t = first; t < end; t++) {
     const o = t * 9;
@@ -71,7 +72,7 @@ export function fillTriangles(
       let z = az + (start + 0.5 - ax) * stepX + (y - ay) * stepY;
       const stop = row * width + last;
       for (let i = row * width + start; i <= stop; i++, z += stepX) {
-        if (z <= near[i]) continue;
+        if (z <= near[i] || (visible && !visible(t, i - row * width, row, z))) continue;
         near[i] = z;
         if (owner) owner[i] = t;
       }

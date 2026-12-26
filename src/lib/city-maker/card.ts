@@ -1,9 +1,9 @@
 import sharp from "sharp";
 import { Color, Vector3 } from "three";
 import type { Area } from "./area";
-import { banksOf } from "./banks";
+import { banksOf, SLAB } from "./banks";
 import { buildBoat, cruisePose } from "./boats";
-import { buildingMesh, WATER } from "./buildings";
+import { buildingMesh, foundations, WATER } from "./buildings";
 import { lettering, svgCanvas, word } from "./card-ink";
 import { breather, rasterise, type Breathe } from "./card-raster";
 import { FLOOD_HEIGHT, GRID, LAMP, MIRROR, POOL } from "./facade";
@@ -12,6 +12,9 @@ import { landmarkMesh, PANE } from "./landmarks";
 import { LOOK, type Look } from "./looks";
 import { mesher, type MeshData } from "./mesh";
 import { INK, outlines } from "./outline";
+import { measureCity } from "./prepare";
+import { exposedRock, surfaceOf } from "./surface";
+import { BANK as BANK_HEIGHT, elevationOf } from "./terrain";
 import { propsMesh } from "./props";
 import { LAMP_HEIGHT, openness, placeIn, REACH, shadeOf, SOFTBOX, TABLE, TABLE_SIDE, tableShadow } from "./shade";
 import { buildingTint, landmarkTint, propTint } from "./tint";
@@ -47,7 +50,7 @@ const bytes = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2)
 const light = (hex: string) => new Color(hex).toArray() as Rgb;
 
 /** What a triangle is made of. LID takes no shadow, and a BANK gives way to a wall in the same place. */
-const PLAIN = 0, FACADE = 1, BANK = 2, LID = 3, PLINTH = 4, MONUMENT = 5, DECK = 6, SEA = 7;
+const PLAIN = 0, FACADE = 1, BANK = 2, LID = 3, PLINTH = 4, MONUMENT = 5, DECK = 6, SEA = 7, GROUND = 8;
 
 /** Numbers that pile up. The room they take is kept for the next card. */
 function heap() {
@@ -115,13 +118,44 @@ function addMesh({ position, normal, index, tags, uvs }: MeshData, colorOf: (tag
   }
 }
 
+/** Add the ground last so the two depth passes can cut out water before writing a sample. */
+function addGround(city: CityData) {
+  const mesh = surfaceOf(city), { position, normal } = mesh.attributes;
+  const index = mesh.index!.array, first = stock.materials.data().length / 3;
+  for (let i = 0; i < index.length; i += 3) {
+    for (let k = i; k < i + 3; k++) {
+      const v = index[k];
+      stock.corners.add(position.getX(v), position.getY(v), position.getZ(v));
+    }
+    stock.normals.add(0, 1, 0);
+    stock.colors.add(1, 1, 1);
+    stock.windows.add(0, 0, 0);
+    stock.windows.add(0, 0, 0);
+    stock.materials.add(GROUND, 0, 0);
+  }
+  // Interpolate the three vertex normals at the world-space hit, without allocating per pixel.
+  const out = new Vector3(), scale = (city.terrain?.segments ?? 1) / city.size;
+  const normalAt = (t: number, x: number, z: number) => {
+    const i = (t - first) * 3, a = index[i], b = index[i + 1], c = index[i + 2];
+    const u = (x - position.getX(a)) * scale, v = (z - position.getZ(a)) * scale;
+    // PlaneGeometry winds each cell NW/SW/NE then SW/SE/NE.
+    const wc = i % 6 ? -v : u, wb = i % 6 ? u + v : v, wa = 1 - wb - wc;
+    return out.set(
+      normal.getX(a) * wa + normal.getX(b) * wb + normal.getX(c) * wc,
+      normal.getY(a) * wa + normal.getY(b) * wb + normal.getY(c) * wc,
+      normal.getZ(a) * wa + normal.getZ(b) * wb + normal.getZ(c) * wc,
+    ).normalize();
+  };
+  return { first, normalAt };
+}
+
 /** The page's own buildings, some at a time so that a big city does not block the server. */
 async function addBuildings(city: CityData, look: Look, breathe: Breathe) {
   const tint = buildingTint(look), meshes: MeshData[] = [];
   // A multiple of 8: buildingMesh tells neighbours apart by their order in eights.
-  const some = 256;
+  const some = 256, ranges = foundations(city);
   for (let from = 0; from < city.blocks.length; from += some) {
-    const mesh = buildingMesh({ ...city, blocks: city.blocks.slice(from, from + some) });
+    const mesh = buildingMesh({ ...city, blocks: city.blocks.slice(from, from + some) }, ranges);
     addMesh(mesh, (tag) => tint(tag).toArray(), (up) => (Math.abs(up) < 0.5 ? FACADE : PLAIN));
     meshes.push(mesh);
     await breathe();
@@ -193,8 +227,9 @@ function pointCamera(corners: Float32Array, materials: Float32Array, city: CityD
     y1 = Math.max(y1, y);
   }
   const points = stock.onScreen.data();
-  const zoom = Math.min((WIDE * 0.94) / (x1 - x0), (HIGH * 0.9) / (y1 - y0));
-  const left = WIDE / 2 - ((x0 + x1) / 2) * zoom, top = HIGH / 2 - ((y0 + y1) / 2) * zoom;
+  // Slightly above the middle: the credit runs below the near corner of the plinth.
+  const zoom = Math.min((WIDE * 0.94) / (x1 - x0), (HIGH * 0.88) / (y1 - y0));
+  const left = WIDE / 2 - ((x0 + x1) / 2) * zoom, top = HIGH * 0.485 - ((y0 + y1) / 2) * zoom;
   for (let i = 0; i < points.length; i += 3) {
     points[i] = points[i] * zoom + left;
     points[i + 1] = points[i + 1] * zoom + top;
@@ -217,29 +252,37 @@ function pointCamera(corners: Float32Array, materials: Float32Array, city: CityD
 }
 
 /** The same scene from the sun, keeping only what is nearest to it. */
-async function castShadows(corners: Float32Array, size: number, look: Look, turn: number, near: Float32Array, breathe: Breathe) {
-  const sun = towardsSun(look, turn);
+async function castShadows(
+  corners: Float32Array, city: CityData, look: Look, near: Float32Array, breathe: Breathe,
+  groundStart: number, dry?: (x: number, z: number) => boolean,
+) {
+  const { size } = city, centre = (city.terrain?.relief ?? 0) / 2;
+  const sun = towardsSun(look, quarter(city));
   const right = sun.clone().cross(new Vector3(0, 1, 0)).normalize();
   const up = right.clone().cross(sun);
-  const scale = SUN_MAP / (size * 1.5), middle = SUN_MAP / 2;
+  const scale = SUN_MAP / (2 * Math.hypot(size * 0.75, centre)), middle = SUN_MAP / 2;
   // An empty map holds zeros, so everything has to be nearer than that.
   const base = size * 10;
   for (let i = 0; i < corners.length; i += 3) {
     const x = corners[i], y = corners[i + 1], z = corners[i + 2];
     stock.fromSun.add(
       (x * right.x + y * right.y + z * right.z) * scale + middle,
-      (x * up.x + y * up.y + z * up.z) * scale + middle,
+      (x * up.x + (y - centre) * up.y + z * up.z) * scale + middle,
       x * sun.x + y * sun.y + z * sun.z + base,
     );
   }
-  await rasterise(stock.fromSun.data(), SUN_MAP, SUN_MAP, near, undefined, breathe);
+  await rasterise(stock.fromSun.data(), SUN_MAP, SUN_MAP, near, undefined, breathe, dry && ((t, col, row, depth) => {
+    if (t < groundStart) return true;
+    const u = (col + 0.5 - middle) / scale, v = (row + 0.5 - middle) / scale + centre * up.y;
+    return dry(u * right.x + v * up.x + (depth - base) * sun.x, u * right.z + v * up.z + (depth - base) * sun.z);
+  }));
 
   /** Distance that keeps a surface out of its own shadow. */
   const bias = 1 / scale;
   /** Share of sun that reaches a point, softened over 2 x 2 cells. */
   const sunlight = (x: number, y: number, z: number) => {
     const u = (x * right.x + y * right.y + z * right.z) * scale + middle - 0.5;
-    const v = (x * up.x + y * up.y + z * up.z) * scale + middle - 0.5;
+    const v = (x * up.x + (y - centre) * up.y + z * up.z) * scale + middle - 0.5;
     const col = Math.floor(u), row = Math.floor(v);
     if (col < 0 || row < 0 || col >= SUN_MAP - 1 || row >= SUN_MAP - 1) return 1;
     const depth = x * sun.x + y * sun.y + z * sun.z + base + bias;
@@ -269,7 +312,7 @@ async function drawLines(lines: Float32Array, camera: ReturnType<typeof pointCam
 }
 
 /** Falling snow: in the air between the eye and the end of the table, so near flakes are big and soft. */
-function snowfall(picture: Buffer, camera: ReturnType<typeof pointCamera>, floor: number, near: Float32Array) {
+function snowfall(picture: Buffer, camera: ReturnType<typeof pointCamera>, floor: number, near: Float32Array, credit: number) {
   const { width, height } = CARD;
   const ray = new Vector3();
   let state = 11;
@@ -278,7 +321,7 @@ function snowfall(picture: Buffer, camera: ReturnType<typeof pointCamera>, floor
   for (let n = 0; n < 1000; n++) {
     const x = random() * width, y = random() * height;
     // Not over the credit.
-    if (x > width - 290 && y > height - 60) continue;
+    if (x > width - credit - 48 && y > height - 60) continue;
     // As many per cubic metre everywhere: most of them are far away.
     const far = Math.cbrt(NEAREST ** 3 + random() * (FARTHEST ** 3 - NEAREST ** 3));
     const depth = far * camera.distance;
@@ -318,7 +361,7 @@ export async function renderCard(city: CityData, area: Area): Promise<Buffer> {
   const thick = size * 0.012, side = size * 1.035, bevel = size * 0.007;
   // Taller than in the page: on a phone the card is small and the name has to be read.
   const tall = size * 0.095;
-  const deck = WATER - 0.15 - thick, floor = deck - tall;
+  const deck = SLAB - thick, floor = deck - tall;
   const labelHigh = Math.round((LABEL * tall) / side);
   // Other threads paint them, while this one builds.
   const paint = Promise.all([ground.pixels(), mask.pixels(), lettering(area, LABEL, labelHigh)]);
@@ -327,12 +370,18 @@ export async function renderCard(city: CityData, area: Area): Promise<Buffer> {
 
   for (const part of Object.values(stock)) part.clear();
   const shells = await addBuildings(city, look, breathe), monuments = addMonuments(city, look);
+  measureCity(city, [...shells, monuments]);
+  const getElevation = elevationOf(city);
   const { props, deck: tops } = propsMesh(city), prop = propTint(look), none = [0, 0, 0];
   addMesh(props, (tag) => prop(tag).toArray(), () => PLAIN);
   addMesh(tops, () => none, () => DECK);
   // Under way in the page, still here: where the page shows them first.
   const sailing = mesher();
-  for (const boat of city.boats.cruising) buildBoat(sailing, { ...boat, ...cruisePose(boat, 0) });
+  for (const boat of city.boats.cruising) {
+    const pose = cruisePose(boat, 0);
+    if (city.terrain) sailing.setElevation(getElevation(pose.x, pose.z) - BANK_HEIGHT - WATER);
+    buildBoat(sailing, { ...boat, ...pose });
+  }
   addMesh(sailing.data(), (tag) => prop(tag).toArray(), () => PLAIN);
   await breathe();
   const [map, green, letters] = await paint;
@@ -343,11 +392,14 @@ export async function renderCard(city: CityData, area: Area): Promise<Buffer> {
   const banks = banksOf(city);
   addMesh(banks.earth, () => soil, () => BANK);
   addMesh(banks.crust, () => land, () => BANK);
-  addSquare(half, WATER, light(look.water), SEA);
-  addSides(half, half, deck, WATER, soil, PLAIN);
+  const sea = light(look.water);
+  addMesh(banks.water, () => sea, () => SEA);
+  addSquare(half, SLAB, soil, PLAIN);
+  addSides(half, half, deck, SLAB, soil, PLAIN);
   addSides(side / 2, side / 2, floor, deck - bevel, plinth, PLINTH);
   addSides(side / 2, side / 2 - bevel, deck - bevel, deck, plinth, LID);
   addSquare(side / 2 - bevel, deck, plinth, LID);
+  const terrain = addGround(city);
   const corners = stock.corners.data(), normals = stock.normals.data(), colors = stock.colors.data();
   const windows = stock.windows.data(), materials = stock.materials.data();
   await breathe();
@@ -363,11 +415,24 @@ export async function renderCard(city: CityData, area: Area): Promise<Buffer> {
   owner.fill(-1);
   sunNear.fill(0);
   const camera = pointCamera(corners, materials, city);
-  await rasterise(camera.points, WIDE, HIGH, near, owner, breathe);
-  const { sun, sunlight, bias } = await castShadows(corners, size, look, quarter(city), sunNear, breathe);
+  const mapAt = (x: number, z: number) => {
+    const col = Math.min(GROUND_MAP - 1, Math.max(0, Math.floor((x / size + 0.5) * GROUND_MAP)));
+    const row = Math.min(GROUND_MAP - 1, Math.max(0, Math.floor((z / size + 0.5) * GROUND_MAP)));
+    return (row * GROUND_MAP + col) * 3;
+  };
+  const isWater = (i: number) => map[i] === water[0] && map[i + 1] === water[1] && map[i + 2] === water[2];
+
+  const dry = city.water.length ? (x: number, z: number) => !isWater(mapAt(x, z)) : undefined;
+  const direction = new Vector3();
+  await rasterise(camera.points, WIDE, HIGH, near, owner, breathe, dry && ((t, col, row, inverseDepth) => {
+    if (t < terrain.first) return true;
+    camera.ray(col, row, direction);
+    return dry(camera.eye.x + direction.x / inverseDepth, camera.eye.z + direction.z / inverseDepth);
+  }));
+  const { sun, sunlight, bias } = await castShadows(corners, city, look, sunNear, breathe, terrain.first, dry);
   if (look.trace) {
     strokes.fill(0);
-    for (const shell of shells) await drawLines(outlines(shell, size, { side, top: deck, bottom: floor }), camera, near, strokes, breathe);
+    for (const shell of shells) await drawLines(outlines(shell, banks.crust.position, { side, top: deck, bottom: floor }), camera, near, strokes, breathe);
   }
   /** Lets others in between the steps of a long job. */
   const patiently = async <R>(steps: Generator<void, R>) => {
@@ -377,7 +442,7 @@ export async function renderCard(city: CityData, area: Area): Promise<Buffer> {
       await breathe();
     }
   };
-  const shade = await patiently(shadeOf(city, [...shells, monuments], trees));
+  const shade = await patiently(shadeOf(city, [...shells, monuments], trees, banks.crust.position));
   const spread = await patiently(tableShadow(shade, sun, floor)), tableSide = TABLE_SIDE, shadeAt = placeIn(shade);
 
   const sunColor = light(look.sun.color).map((v) => (v * look.sun.power) / Math.PI);
@@ -387,19 +452,12 @@ export async function renderCard(city: CityData, area: Area): Promise<Buffer> {
   const shallow = light(look.shallow), sheen = light(look.sheen);
   const lampLight = light(look.street?.color ?? "#000000").map((v) => v * (look.street?.power ?? 0));
 
-  const mapAt = (x: number, z: number) => {
-    const col = Math.min(GROUND_MAP - 1, Math.max(0, Math.floor((x / size + 0.5) * GROUND_MAP)));
-    const row = Math.min(GROUND_MAP - 1, Math.max(0, Math.floor((z / size + 0.5) * GROUND_MAP)));
-    return (row * GROUND_MAP + col) * 3;
-  };
-  const isWater = (i: number) => map[i] === water[0] && map[i + 1] === water[1] && map[i + 2] === water[2];
-
   // One set of numbers for all the samples: three million small arrays would keep the collector busy.
   const color: Rgb = [0, 0, 0], shine: Rgb = [0, 0, 0], ray = new Vector3();
   const { eye } = camera;
 
   /** Walls with their windows, as the shader of the page paints them: see facade.ts. */
-  const facade = (t: number, x: number, y: number, z: number) => {
+  const facade = (t: number, x: number, y: number, z: number, local: number) => {
     const c = t * 9, w = t * 6, p = camera.points;
     // Where the point is between the corners, and so which window and storey it falls on.
     const e1x = corners[c + 3] - corners[c], e1y = corners[c + 4] - corners[c + 1], e1z = corners[c + 5] - corners[c + 2];
@@ -434,7 +492,7 @@ export async function renderCard(city: CityData, area: Area): Promise<Buffer> {
     const on = room < busy ? 0.62 + 0.38 * ((room * 57) % 1) : 0;
     const far = smoothstep(Math.max(blurU, blurV), 0.7, 1.6);
     const lamp = (pane * on + (share * busy * 0.75 - pane * on) * far) * (storeys < 0 ? 0 : 1), white = dice(block, 7, 4);
-    const low = (0.8 + 0.2 * smoothstep(y, 0, 9)) * (1 - 0.85 * lamp);
+    const low = (0.8 + 0.2 * smoothstep(local, 0, 9)) * (1 - 0.85 * lamp);
     for (let k = 0; k < 3; k++) color[k] = (color[k] + (glass[k] - color[k]) * cover * 0.6) * low;
     shine[0] = lamp * LAMP;
     shine[1] = lamp * LAMP * (0.54 + 0.21 * white);
@@ -501,12 +559,7 @@ export async function renderCard(city: CityData, area: Area): Promise<Buffer> {
         const sample = py * WIDE + px, t = owner[sample];
         camera.ray(px, py, ray);
 
-        // The ground needs no triangles. Where its paint is water there is a hole, as in the page.
-        const down = ray.y < 0 ? -eye.y / ray.y : Infinity;
-        const gx = eye.x + ray.x * down, gz = eye.z + ray.z * down;
-        const street = near[sample] * down < 1 && Math.abs(gx) < half && Math.abs(gz) < half ? mapAt(gx, gz) : -1;
-        const onGround = street >= 0 && !isWater(street);
-        if (!onGround && t < 0) {
+        if (t < 0) {
           // So soft that a pixel is one colour.
           if (!laid) lightTable(px, py);
           laid = true;
@@ -516,30 +569,29 @@ export async function renderCard(city: CityData, area: Area): Promise<Buffer> {
           blue += table[2] + (255 - table[2]) * cover;
           continue;
         }
-        if (onGround) near[sample] = 1 / down;
-
         const depth = 1 / near[sample];
         const x = eye.x + ray.x * depth, y = eye.y + ray.y * depth, z = eye.z + ray.z * depth;
-        const nx = onGround ? 0 : normals[t * 3], ny = onGround ? 1 : normals[t * 3 + 1], nz = onGround ? 0 : normals[t * 3 + 2];
-        const material = onGround ? PLAIN : materials[t * 3];
+        const material = materials[t * 3], onGround = material === GROUND;
+        const normal = onGround ? terrain.normalAt(t, x, z) : undefined;
+        const nx = normal?.x ?? normals[t * 3], ny = normal?.y ?? normals[t * 3 + 1], nz = normal?.z ?? normals[t * 3 + 2];
+        const local = onGround ? 0 : y - getElevation(x, z);
+        const paint = onGround || material === DECK ? mapAt(x, z) : -1;
         for (let k = 0; k < 3; k++) {
-          color[k] = onGround ? LIGHT[map[street + k]] : colors[t * 3 + k];
-          shine[k] = onGround ? color[k] * look.glow * 0.4 : 0;
+          color[k] = paint >= 0 ? LIGHT[map[paint + k]] : colors[t * 3 + k];
+          shine[k] = paint >= 0 ? color[k] * look.glow * 0.4 : 0;
         }
-        // The top of a bridge wears the paint of the ground under it.
-        if (material === DECK) {
-          const paint = mapAt(x, z);
-          for (let k = 0; k < 3; k++) {
-            color[k] = LIGHT[map[paint + k]];
-            shine[k] = color[k] * look.glow * 0.4;
-          }
+        if (onGround) {
+          const rock = exposedRock(ny, look.snow);
+          color[0] *= 1 - rock * 0.68;
+          color[1] *= 1 - rock * 0.65;
+          color[2] *= 1 - rock * 0.6;
         }
         // The plinth is outside the map of shades, as in the page.
         const mapped = material !== LID && material !== PLINTH;
         const place = mapped ? shadeAt(x + nx * size * REACH.step, z + nz * size * REACH.step) : NOTHING, lamps = place[2];
         const open = mapped ? openness(place[0], place[1], y, shade.top, size) : 1;
         if (material === SEA) for (let k = 0; k < 3; k++) color[k] += (shallow[k] - color[k]) * place[3];
-        if (material === FACADE) facade(t, x, y, z);
+        if (material === FACADE) facade(t, x, y, z, local);
         else if (material === MONUMENT) {
           const seed = windows[t * 6];
           if (windows[t * 6 + 1] === PANE) {
@@ -547,9 +599,9 @@ export async function renderCard(city: CityData, area: Area): Promise<Buffer> {
             shine[0] = lamp;
             shine[1] = lamp * 0.7;
             shine[2] = lamp * 0.36;
-          } else if (seed && Math.abs(ny) < 0.5) facade(t, x, y, z);
-          else if (Math.abs(ny) < 0.5) for (let k = 0; k < 3; k++) color[k] *= 0.8 + 0.2 * smoothstep(y, 0, 9);
-          const flood = look.monuments.flood * open * (1.3 - 0.5 * smoothstep(y, 0, FLOOD_HEIGHT)) * (1 - 0.6 * Math.max(0, ny));
+          } else if (seed && Math.abs(ny) < 0.5) facade(t, x, y, z, local);
+          else if (Math.abs(ny) < 0.5) for (let k = 0; k < 3; k++) color[k] *= 0.8 + 0.2 * smoothstep(local, 0, 9);
+          const flood = look.monuments.flood * open * (1.3 - 0.5 * smoothstep(local, 0, FLOOD_HEIGHT)) * (1 - 0.6 * Math.max(0, ny));
           shine[0] += color[0] * flood;
           shine[1] += color[1] * flood * 0.84;
           shine[2] += color[2] * flood * 0.62;
@@ -559,8 +611,8 @@ export async function renderCard(city: CityData, area: Area): Promise<Buffer> {
           for (let k = 0; k < 3; k++) shine[k] = color[k] * look.glow;
         }
 
-        if (look.street && lamps && y >= -0.5) {
-          const glow = lamps * Math.exp(-Math.max(0, y) / LAMP_HEIGHT) * (y > 2 ? 1 - 0.85 * Math.max(0, ny) : 1);
+        if (look.street && lamps && local >= -0.5) {
+          const glow = lamps * Math.exp(-Math.max(0, local) / LAMP_HEIGHT) * (local > 2 ? 1 - 0.85 * Math.max(0, ny) : 1);
           for (let k = 0; k < 3; k++) shine[k] += color[k] * lampLight[k] * glow;
         }
         if (material === SEA) {
@@ -588,9 +640,8 @@ export async function renderCard(city: CityData, area: Area): Promise<Buffer> {
       picture[i + 2] = blue / n;
     }
   }
-  if (look.snow) snowfall(picture, camera, floor, near);
-
-  const credit = await word("© OpenStreetMap contributors, Overture Maps Foundation", 15), pen = bytes(look.ink);
+  const credit = await word("© OpenStreetMap contributors, Overture Maps Foundation" + (city.terrain ? ", Mapzen Terrain Tiles" : ""), 15), pen = bytes(look.ink);
+  if (look.snow) snowfall(picture, camera, floor, near, credit.width);
   const left = width - 28 - credit.width, top = height - 24 - credit.height;
   for (let y = 0; y < credit.height; y++) {
     for (let x = 0; x < credit.width; x++) {
