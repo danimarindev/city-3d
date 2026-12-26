@@ -1,0 +1,457 @@
+"use client";
+
+import { Box, ImageDown, Link2, Map as MapIcon, Share2 } from "lucide-react";
+import dynamic from "next/dynamic";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { preconnect, preload } from "react-dom";
+import {
+  areaQuery, coordinates, EXAMPLES, LOOKS, NOWHERE, parseArea, sameSquare, SIZES, USUAL, type Area,
+} from "@/lib/city-maker/area";
+import { nameAt } from "@/lib/city-maker/geocode";
+import { LOOK } from "@/lib/city-maker/looks";
+import type { DrawnBase } from "@/lib/city-maker/view";
+import { modelFor } from "@/lib/city-maker/model";
+import type { CityScene } from "@/lib/city-maker/scene";
+import { hasTiles, MONUMENTS, SOURCE } from "@/lib/city-maker/source";
+import { PictureDialog, type Picture } from "./picture";
+import { PlaceSearch } from "./search";
+import { cardPath } from "@/lib/city-maker/card-url";
+import { copy, download, fileName, hasShareSheet, linkTo, onPhone, postText, warmCard } from "./share";
+
+const Picker = dynamic(() => import("./picker").then((m) => m.Picker), { ssr: false });
+
+type Status = "loading" | "ready" | "empty" | "failed" | "undrawn" | "unsupported";
+/** Radians per press of an arrow key. */
+const TURN = 0.12;
+
+/** The lettering is painted once, so its font has to be there, with the letters of this name. */
+function lettering(name: string) {
+  const { fontFamily } = getComputedStyle(document.body);
+  return Promise.race([
+    document.fonts.load(`700 1em ${fontFamily}`, name).catch(() => undefined),
+    new Promise((resolve) => setTimeout(resolve, 3000)),
+  ]);
+}
+
+function roomFor(stage: HTMLElement | null) {
+  if (!stage) return { top: 0, bottom: 0 };
+  const { top, bottom } = stage.getBoundingClientRect();
+  return { top: Math.max(top, 0), bottom: innerHeight - bottom };
+}
+
+/** How long a text is in ems of the big title, more or less. It decides the size of the letters: see projects.css. */
+function ems(text: string) {
+  let sum = 0;
+  for (const c of text) sum += /[ .,'’:;|iIjlíìîïłtfr()-]/.test(c) ? 0.36 : /[MWÆŒ@%]/.test(c) ? 0.98 : /[mw]/.test(c) ? 0.88 : c < "\u1100" ? (/\p{Lu}/u.test(c) ? 0.7 : 0.58) : 1;
+  return Math.max(1, sum);
+}
+const longestWord = (name: string) => Math.max(...name.split(/[\s-]+/).map(ems));
+
+/** `dialog` marks the entry of an open dialog, for the browser's back button to close it. */
+function setAddress(area: Area, push: boolean, dialog?: string) {
+  history[push ? "pushState" : "replaceState"]({ dialog }, "", `?${areaQuery(area)}`);
+}
+
+/** Two labels in the same place, so that a button keeps its size when it starts to work. */
+function Label({ text, busy, on }: { text: React.ReactNode; busy: string; on: boolean }) {
+  return (
+    <span className="maker-label">
+      <span aria-hidden={on} data-off={on || undefined}>{text}</span>
+      <span aria-hidden={!on} data-off={!on || undefined}>{busy}</span>
+    </span>
+  );
+}
+
+/** `base` is drawn by the server: there is something to look at before the script of the 3D view arrives. */
+export function CityMaker({ initial, base }: { initial: Area; base: DrawnBase }) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const veil = useRef<HTMLCanvasElement>(null);
+  const scene = useRef<CityScene>(undefined);
+  const stage = useRef<HTMLDivElement>(null);
+  const examples = useRef<HTMLElement>(null);
+  const request = useRef<AbortController>(undefined);
+  /** What was last asked for. `area` is the same, a render later. */
+  const wanted = useRef(initial);
+  /** The city that the scene was given last. */
+  const shown = useRef<Area>(undefined);
+  const [area, setArea] = useState(initial);
+  /** The look that is painted. The page changes its colours together with the model. */
+  const [painted, setPainted] = useState(initial.look);
+  /** The 3D view has taken the place of the drawing. */
+  const [live, setLive] = useState(false);
+  /** The code that draws did not arrive. */
+  const codeless = useRef(false);
+  const [status, setStatus] = useState<Status>("loading");
+  const [lost, setLost] = useState(false);
+  const [picking, setPicking] = useState(false);
+  const [picture, setPicture] = useState<Picture>();
+  const [busy, setBusy] = useState<"picture" | "glb" | "share">();
+  const [note, setNote] = useState("");
+  const [copied, setCopied] = useState(false);
+  /** The visitor has looked for a place of their own. */
+  const [own, setOwn] = useState(false);
+  preload(MONUMENTS, { as: "fetch", crossOrigin: "anonymous" });
+  if (!hasTiles(area)) {
+    preconnect("https://tiles.openfreemap.org", { crossOrigin: "anonymous" });
+    preload(SOURCE, { as: "fetch", crossOrigin: "anonymous" });
+  }
+
+  const want = useCallback((next: Area) => {
+    wanted.current = next;
+    setArea(next);
+  }, []);
+
+  /** Changes the look or the name without loading anything. */
+  const restyle = useCallback((next: Area) => {
+    want(next);
+    const old = shown.current;
+    if (old && sameSquare(old, next)) shown.current = next;
+    // The one on screen may be another city, on its way out. It knows: see setLook.
+    if (scene.current) scene.current.setLook(next, () => setPainted(wanted.current.look));
+    else setPainted(next.look);
+  }, [want]);
+
+  const build = useCallback(async (next: Area) => {
+    // The browser does not ask again for code that failed. The address already has the place.
+    if (codeless.current) return location.reload();
+    request.current?.abort();
+    const control = new AbortController();
+    request.current = control;
+    want(next);
+    setStatus("loading");
+    setNote("");
+    setPainted(next.look);
+    scene.current?.clear(next);
+    if (next.name === NOWHERE) {
+      void nameAt(next.lat, next.lon, control.signal).then(async (name) => {
+        if (!name) return;
+        await lettering(name);
+        if (control.signal.aborted) return;
+        const named = { ...wanted.current, name };
+        setAddress(named, false, history.state?.dialog);
+        restyle(named);
+      });
+    }
+    try {
+      const setup = async () => {
+        if (scene.current) return scene.current.ready;
+        const { createCityScene } = await import("@/lib/city-maker/scene").catch((error) => {
+          codeless.current = true;
+          throw error;
+        });
+        await lettering(next.name);
+        if (control.signal.aborted || !canvas.current || !veil.current) return;
+        try {
+          scene.current = createCityScene(canvas.current, veil.current, () => roomFor(stage.current), setLost);
+          scene.current.clear(wanted.current);
+        } catch (error) {
+          console.error(error);
+          control.abort();
+          setStatus("unsupported");
+          return;
+        }
+        await scene.current.ready;
+        setLive(true);
+      };
+      const [model] = await Promise.all([modelFor(next, control.signal), lettering(next.name), setup()]);
+      if (control.signal.aborted || !scene.current) return;
+      // The look or the name may have changed since this was asked for.
+      const area = { ...wanted.current };
+      try {
+        scene.current.show(model, area);
+      } catch (error) {
+        console.error(error);
+        setStatus("undrawn");
+        return;
+      }
+      shown.current = area;
+      setPainted(area.look);
+      setStatus(model.city.blocks.length || model.marks.tags.length ? "ready" : "empty");
+    } catch (error) {
+      if (control.signal.aborted) return;
+      control.abort();
+      console.error(error);
+      setStatus("failed");
+    }
+  }, [restyle, want]);
+
+  useEffect(() => {
+    void build(wanted.current);
+    const moved = () => {
+      setPicking(history.state?.dialog === "map");
+      setPicture(undefined);
+      const next = parseArea(new URLSearchParams(location.search));
+      if (!sameSquare(next, wanted.current)) return void build(next);
+      if (next.name === NOWHERE) next.name = wanted.current.name;
+      if (next.name !== wanted.current.name || next.look !== wanted.current.look) restyle(next);
+    };
+    addEventListener("popstate", moved);
+    return () => {
+      removeEventListener("popstate", moved);
+      request.current?.abort();
+      scene.current?.dispose();
+      scene.current = undefined;
+      shown.current = undefined;
+    };
+  }, [build, restyle]);
+
+  // On a phone most examples are out of sight. The one on screen comes into view.
+  useEffect(() => {
+    const nav = examples.current, on = nav?.querySelector<HTMLElement>("[aria-pressed=true]");
+    if (!nav || !on) return;
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    nav.scrollTo({ left: on.offsetLeft - (nav.clientWidth - on.offsetWidth) / 2, behavior: still ? "auto" : "smooth" });
+  }, [area.name]);
+
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(false), 2000);
+    return () => clearTimeout(timer);
+  }, [copied]);
+
+  useEffect(() => () => {
+    if (picture) URL.revokeObjectURL(picture.url);
+  }, [picture]);
+
+  const go = (part: Partial<Area>, from: "example" | "search" | "size" | "map") => {
+    const next = { ...wanted.current, ...part };
+    if (from === "search" || from === "map") setOwn(true);
+    // A place picked on the map takes the entry that the map had in the history.
+    setPicking(false);
+    const again = sameSquare(next, wanted.current) && next.name === wanted.current.name;
+    setAddress(next, from !== "map" && !again);
+    if (again && (status === "ready" || status === "loading")) return;
+    void build(next);
+  };
+  const paint = (look: Area["look"]) => {
+    const next = { ...wanted.current, look };
+    // It may hold the link to the look of before.
+    setNote("");
+    setAddress(next, false);
+    restyle(next);
+  };
+  const closeDialog = () => {
+    if (history.state?.dialog) history.back();
+    setPicking(false);
+    setPicture(undefined);
+  };
+
+  const run = async (kind: "picture" | "glb" | "share", job: (s: CityScene, area: Area) => Promise<string>) => {
+    if (busy) return;
+    setBusy(kind);
+    setNote("");
+    try {
+      // Let the button show it is working: both exports hold the page for a moment.
+      await new Promise((r) => setTimeout(r, 30));
+      if (!scene.current || !shown.current) return;
+      const about = { ...shown.current };
+      setNote(await job(scene.current, about));
+    } catch (error) {
+      // Closing the phone's share sheet is not a failure.
+      if (!(error instanceof DOMException && error.name === "AbortError")) {
+        console.error(error);
+        setNote("That did not work. Please try again.");
+      }
+    } finally {
+      setBusy(undefined);
+    }
+  };
+
+  const draw = async (s: CityScene, about: Area) =>
+    new File([await s.picture()], `${fileName(about)}-3d.png`, { type: "image/png" });
+  const display = (file: File, about: Area, post = false) => {
+    setAddress(wanted.current, true, "picture");
+    setPicture({ file, url: URL.createObjectURL(file), area: about, post });
+    return "";
+  };
+  const aboutToShare = () => warmCard(area);
+  const share = () => {
+    aboutToShare();
+    void run("share", async (s, about) => {
+      const file = await draw(s, about);
+      // Only a phone can hand the picture to X. On a computer the share sheet is missing or drops the file,
+      // and a cancelled or blocked sheet used to leave the page with nothing on screen.
+      if (onPhone() && hasShareSheet()) {
+        try {
+          await navigator.share({ files: [file], text: `${postText(about)}\n${linkTo(about)}` });
+          return "";
+        } catch (error) {
+          if (error instanceof DOMException && error.name === "AbortError") throw error;
+        }
+      }
+      return display(file, about, true);
+    });
+  };
+  const savePicture = () =>
+    run("picture", async (s, about) => {
+      const file = await draw(s, about);
+      if (onPhone()) return display(file, about);
+      download(file, file.name);
+      return `Look for ${file.name} in your downloads.`;
+    });
+  const saveModel = () =>
+    run("glb", async (s, about) => {
+      const name = `${fileName(about)}.glb`;
+      download(await s.glb(), name);
+      return `Look for ${name} in your downloads. It opens in Blender.`;
+    });
+  const copyLink = async () => {
+    aboutToShare();
+    const done = await copy(linkTo(area));
+    setCopied(done);
+    // The button says it where one looks. A note would push everything up on a phone.
+    setNote(done ? "" : `Copy it from here: ${linkTo(area)}`);
+  };
+
+  const keys = (e: React.KeyboardEvent) => {
+    const s = scene.current;
+    if (!s || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === "ArrowLeft") s.turn(-TURN, 0);
+    else if (e.key === "ArrowRight") s.turn(TURN, 0);
+    else if (e.key === "ArrowUp") s.turn(0, -TURN);
+    else if (e.key === "ArrowDown") s.turn(0, TURN);
+    else if (e.key === "+" || e.key === "=") s.zoom(1.2);
+    else if (e.key === "-") s.zoom(1 / 1.2);
+    else return;
+    e.preventDefault();
+  };
+
+  const look = LOOK[painted];
+  const usable = status === "ready" && !lost;
+  /** While a button works the others wait, but it does not look switched off. */
+  const button = (kind: typeof busy) => ({ disabled: !usable || (!!busy && busy !== kind), "aria-busy": busy === kind || undefined });
+  return (
+    <main className="maker" style={{ "--sky": look.sky, "--ink": look.ink } as React.CSSProperties} data-look={painted}>
+      <meta name="theme-color" content={look.sky} />
+      <canvas
+        ref={canvas}
+        className="maker-view"
+        data-live={live || undefined}
+        tabIndex={0}
+        role="application"
+        aria-label={`3D model of ${area.name}. Drag or use the arrow keys to turn it, plus and minus to zoom.`}
+        onKeyDown={keys}
+      />
+      <canvas ref={veil} className="maker-veil" aria-hidden />
+
+      <header className="maker-top">
+        <PlaceSearch onPick={({ name, lat, lon, size }) => {
+          // Monuments come close; a town after one goes back to the usual distance.
+          const wide = wanted.current.size <= 600 ? USUAL : wanted.current.size;
+          go({ name, lat, lon, size: size ?? wide }, "search");
+        }} />
+        <button
+          type="button"
+          className="maker-button"
+          onClick={() => {
+            setAddress(wanted.current, true, "map");
+            setPicking(true);
+          }}
+        >
+          <MapIcon size={18} aria-hidden /> <span><span className="wide">Pick on </span>map</span>
+        </button>
+        <nav aria-label="Examples" ref={examples}>
+          {EXAMPLES.map((spot) => (
+            <button key={spot.name} type="button" aria-pressed={spot.name === area.name} onClick={() => go(spot, "example")}>
+              <span data-name={spot.name}>{spot.name}</span>
+            </button>
+          ))}
+        </nav>
+      </header>
+
+      <div className="maker-stage" ref={stage}>
+        {status !== "unsupported" && (
+          <svg className="maker-base" viewBox={base.viewBox} data-gone={live || undefined} aria-hidden>
+            {base.faces.map((face, i) => <polygon key={i} {...face} />)}
+          </svg>
+        )}
+        {/* Always there, for screen readers to hear what it says when it changes. */}
+        <div role="status">
+          {lost ? (
+            <p className="maker-status">
+              The 3D view was paused by the browser. If it does not come back,{" "}
+              <button type="button" onClick={() => location.reload()}>reload the page</button>.
+            </p>
+          ) : status !== "ready" && (
+            <p className="maker-status" data-kind={status}>
+              {status === "loading" && `Building ${area.name === NOWHERE ? "your spot" : area.name}…`}
+              {status === "empty" && "OpenStreetMap has no buildings here. Try another spot on the map."}
+              {status === "unsupported" && (
+                <>
+                  {/* eslint-disable-next-line @next/next/no-img-element -- drawn by the server for this place */}
+                  <img src={cardPath(area)} width={1200} height={630} alt={`${area.name} as a 3D model`} />
+                  This browser cannot draw 3D. Copy the link and open it in Safari or Chrome.
+                </>
+              )}
+              {status === "undrawn" && "This model is too much for the browser. Try a smaller square."}
+              {status === "failed" && (
+                <>
+                  The map data did not arrive.{" "}
+                  <button type="button" onClick={() => void build(wanted.current)}>Try again</button>
+                </>
+              )}
+            </p>
+          )}
+        </div>
+      </div>
+
+      <section className="maker-panel" aria-label="Your model">
+        <div className="maker-title">
+          <h1 style={{ "--word": longestWord(area.name), "--name": ems(area.name) } as React.CSSProperties}>{area.name}<span className="sr-only"> in 3D</span></h1>
+          {own ? (
+            <p>{coordinates(area)}</p>
+          ) : (
+            <p className="maker-pitch"><label htmlFor="place">Any place on Earth as a 3D postcard. Type yours.</label></p>
+          )}
+        </div>
+        <div className="maker-choices">
+          <div role="group" aria-label="Light">
+            {LOOKS.map((id) => (
+              <button key={id} type="button" aria-pressed={id === area.look} onClick={() => paint(id)}>
+                <i style={{ background: `linear-gradient(135deg, ${LOOK[id].sky} 50%, ${LOOK[id].roof} 50%)` }} aria-hidden />
+                {LOOK[id].label}
+              </button>
+            ))}
+          </div>
+          <div role="group" aria-label="Size of the square">
+            {SIZES.map((size) => (
+              <button key={size} type="button" aria-pressed={size === area.size} onClick={() => go({ size }, "size")}>
+                {size < 1000 ? `${size} m` : `${size / 1000} km`}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="maker-actions">
+          <button type="button" className="maker-primary" {...button("share")} onPointerEnter={aboutToShare} onFocus={aboutToShare} onClick={share}>
+            <Share2 size={18} aria-hidden />
+            {/* A phone hands the picture over to any app. The style sheet knows which one it is before the script does. */}
+            <Label on={busy === "share"} busy="Preparing…" text={<><span className="with-mouse">Send on X</span><span className="with-finger">Share</span></>} />
+          </button>
+          <button type="button" className="maker-button" disabled={(!usable && status !== "unsupported") || !!busy} onPointerEnter={aboutToShare} onFocus={aboutToShare} onClick={copyLink}>
+            <Link2 size={18} aria-hidden /> <Label on={copied} busy="Copied" text="Copy link" />
+          </button>
+          <button type="button" className="maker-button" {...button("picture")} onClick={savePicture}>
+            <ImageDown size={18} aria-hidden /> <Label on={busy === "picture"} busy="Drawing…" text="Save image" />
+          </button>
+          {/* The 3D file is for Blender: a phone has no use for it, and its apps' browsers may lose it. */}
+          <button type="button" className="maker-button with-mouse" {...button("glb")} onClick={saveModel}>
+            <Box size={18} aria-hidden /> <Label on={busy === "glb"} busy="Exporting…" text="Download GLB" />
+          </button>
+        </div>
+        <p className="sr-only" role="status">{copied && "Link copied."}</p>
+        <p className="maker-note" role="status">{note}</p>
+      </section>
+
+      <footer className="maker-credit">
+        By <a href="https://danimarin.dev/?lang=en">Dani Marín</a>. Data ©{" "}
+        <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>,{" "}
+        <a href="https://docs.overturemaps.org/attribution/">Overture Maps Foundation</a>,{" "}
+        <a href="https://openmaptiles.org">OpenMapTiles</a>, <a href="https://openfreemap.org">OpenFreeMap</a>. Heights
+        missing from the map are estimated; trees are illustrative.
+      </footer>
+
+      {picking && <Picker area={area} onClose={closeDialog} onPick={(at) => go({ ...at, name: NOWHERE }, "map")} />}
+      {picture && <PictureDialog picture={picture} onClose={closeDialog} />}
+    </main>
+  );
+}
