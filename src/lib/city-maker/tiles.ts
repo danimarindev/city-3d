@@ -183,7 +183,7 @@ function meet(blocks: Block[]) {
 }
 
 /** Side of a piece along a tile border: `line` names the border, `from` and `to` are metres along it. */
-type Seam = { line: string; from: number; to: number; piece: number };
+type Seam = { line: string; forward: boolean; from: number; to: number; piece: number };
 
 /**
  * Tiles cut buildings, and their features hold many buildings each, so ids cannot tell which
@@ -201,7 +201,7 @@ function join(pieces: Piece[], seams: Seam[], size: number) {
         const b = line[k], p = pieces[a.piece], q = pieces[b.piece];
         const shared = Math.min(a.to, b.to) - b.from;
         const alike = p.guessed === q.guessed && p.block.base === q.block.base && (p.guessed || p.block.top === q.block.top);
-        if (alike && shared > 0.7 * Math.max(a.to - a.from, b.to - b.from)) leader[find(b.piece)] = find(a.piece);
+        if (a.forward !== b.forward && alike && shared > 0.7 * Math.max(a.to - a.from, b.to - b.from)) leader[find(b.piece)] = find(a.piece);
       }
     });
   }
@@ -327,11 +327,14 @@ export async function decodeCity({ lat, lon, size, cx, cy, metres, tiles, landma
         if (!guessed && height <= base) continue;
         const [{ pts, wall, rim }] = rings;
         wall.forEach((free, i) => {
-          if (free || rim[i]) return;
+          if (free) return;
           const a = pts[i], b = pts[(i + 1) % pts.length];
           const along = Math.abs(a[0] - b[0]) > Math.abs(a[1] - b[1]) ? 0 : 1;
+          // A tile cut is also a rim. Only the outer edge of the selected square has no neighbour.
+          const border = a[1 - along];
+          if (Math.abs(border) >= half - 1e-6) return;
           seams.push({
-            line: `${along} ${Math.round(a[1 - along])}`,
+            line: `${along} ${Math.round(border)}`, forward: a[along] < b[along],
             from: Math.min(a[along], b[along]), to: Math.max(a[along], b[along]), piece: pieces.length,
           });
         });
