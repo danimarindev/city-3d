@@ -11,7 +11,14 @@ const config: NextConfig = {
   // `next dev` would write an AGENTS.md telling coding agents to follow whatever its command line prints.
   agentRules: false,
   experimental: { agentUpgrade: false },
-  headers: async () => [{ source: "/:path*", headers: SECURITY_HEADERS }],
+  headers: async () => [
+    { source: "/:path*", headers: SECURITY_HEADERS },
+    // By default browsers ask again for each file whenever a city comes back. These change once in a long while.
+    ...["landmarks", "tiles"].map((folder) => ({
+      source: `/projects/${folder}/:file`,
+      headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }],
+    })),
+  ],
 };
 
 export default config;
