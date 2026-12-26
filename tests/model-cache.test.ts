@@ -46,9 +46,11 @@ test("incomplete downloads can be drawn but must be retried", async () => {
   const cache = new ModelCache();
   cache.put(START, true, emptyModel(START.size));
   assert.equal(cache.get(START, true), undefined);
-  const city = await downloadCity(START, new AbortController().signal, async () => {
-    throw new Error("offline");
-  }, tileFile);
-  assert.ok(city.missingLandmarks);
-  assert.deepEqual(city.landmarks, []);
+  const offline = () => Promise.reject(new Error("offline"));
+  // Without the list, and with the list but without the models.
+  for (const near of [offline, async () => [["eiffel-tower", START.lat, START.lon, 100] as [string, number, number, number]]]) {
+    const city = await downloadCity(START, new AbortController().signal, { near, model: offline }, tileFile);
+    assert.ok(city.missingLandmarks);
+    assert.deepEqual(city.landmarks, []);
+  }
 });

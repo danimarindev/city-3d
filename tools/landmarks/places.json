@@ -1039,5 +1039,15 @@
 {"n":1040,"name":"Lotte World Tower","city":"Seúl","lon":127.10268,"lat":37.51255,"en":"Lotte World Tower"},
 {"n":1041,"name":"Torre de Cantón","city":"Cantón","lon":113.31915,"lat":23.10901,"en":"Canton Tower"},
 {"n":1042,"name":"Torres Abraj Al Bait","city":"La Meca","lon":39.8262,"lat":21.4189,"en":"Abraj Al Bait"},
-{"n":1043,"name":"La Porxada","city":"Granollers","lon":2.2877,"lat":41.60805,"en":"Porxada"}
+{"n":1043,"name":"La Porxada","city":"Granollers","lon":2.2877,"lat":41.60805,"en":"Porxada"},
+{"n":1044,"name":"Plaza Mayor","city":"Madrid","lon":-3.707,"lat":40.41539,"en":"Plaza Mayor"},
+{"n":1045,"name":"Parque del Retiro","city":"Madrid","lon":-3.68328,"lat":40.41495,"en":"El Retiro Park"},
+{"n":1046,"name":"Puerta del Sol","city":"Madrid","lon":-3.70388,"lat":40.41686,"en":"Puerta del Sol"},
+{"n":1047,"name":"Gran Vía","city":"Madrid","lon":-3.70756,"lat":40.4213,"en":"Gran Vía"},
+{"n":1048,"name":"Mercado de la Boquería","city":"Barcelona","lon":2.17155,"lat":41.38174,"en":"La Boqueria Market"},
+{"n":1049,"name":"La Rambla","city":"Barcelona","lon":2.17345,"lat":41.3813,"en":"La Rambla"},
+{"n":1050,"name":"Cruce de Shibuya","city":"Tokio","lon":139.70057,"lat":35.65948,"en":"Shibuya Crossing"},
+{"n":1051,"name":"Central Park","city":"Nueva York","lon":-73.96536,"lat":40.78277,"en":"Central Park"},
+{"n":1052,"name":"Mercado de Covent Garden","city":"Londres","lon":-0.12274,"lat":51.51198,"en":"Covent Garden Market"},
+{"n":1053,"name":"Jardín de las Tullerías","city":"París","lon":2.32696,"lat":48.86357,"en":"Tuileries Garden"}
 ]

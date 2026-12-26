@@ -29,6 +29,8 @@ places = json.loads(Path(__file__).with_name("places.json").read_text())
 dy = 250 / 111320
 boxes = []
 for place in places:
+    if "osm" in place:  # Built separately from city extracts.
+        continue
     x, y = place["lon"], place["lat"]
     dx = dy / math.cos(math.radians(y))
     boxes.append((x - dx, y - dy, x + dx, y + dy))

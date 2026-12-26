@@ -1039,5 +1039,15 @@
 ["lotte-world-tower","Lotte World Tower","Lotte World Tower","Seúl",37.51255,127.10268,600,1],
 ["canton-tower","Canton Tower","Torre de Cantón","Cantón",23.10901,113.31915,600,1],
 ["abraj-al-bait","Abraj Al Bait","Torres Abraj Al Bait","La Meca",21.4189,39.8262,600,1],
-["porxada","Porxada","La Porxada","Granollers",41.60805,2.2877,250,1]
+["porxada","Porxada","La Porxada","Granollers",41.60805,2.2877,250,1],
+["plaza-mayor","Plaza Mayor","Plaza Mayor","Madrid",40.41539,-3.707,600,0],
+["el-retiro-park","El Retiro Park","Parque del Retiro","Madrid",40.41495,-3.68328,1600,0],
+["puerta-del-sol","Puerta del Sol","Puerta del Sol","Madrid",40.41686,-3.70388,600,0],
+["gran-via","Gran Vía","Gran Vía","Madrid",40.4213,-3.70756,1000,0],
+["la-boqueria-market","La Boqueria Market","Mercado de la Boquería","Barcelona",41.38174,2.17155,600,0],
+["la-rambla","La Rambla","La Rambla","Barcelona",41.3813,2.17345,1600,0],
+["shibuya-crossing","Shibuya Crossing","Cruce de Shibuya","Tokio",35.65948,139.70057,600,0],
+["central-park","Central Park","Central Park","Nueva York",40.78277,-73.96536,1600,0],
+["covent-garden-market","Covent Garden Market","Mercado de Covent Garden","Londres",51.51198,-0.12274,600,0],
+["tuileries-garden","Tuileries Garden","Jardín de las Tullerías","París",48.86357,2.32696,1000,0]
 ]
