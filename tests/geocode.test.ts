@@ -6,7 +6,14 @@ import { withFetch } from "./fake-fetch";
 type Properties = Record<string, string | number | undefined>;
 const feature = (lon: number, lat: number, properties: Properties) =>
   ({ geometry: { coordinates: [lon, lat] }, properties: { osm_type: "N", osm_id: 1, ...properties } });
-const index = [["eiffel-tower", "Eiffel Tower", "Torre Eiffel", "Paris", 48.85826, 2.2945, 600, 1]];
+const index = [["eiffel-tower", "Eiffel Tower", "Torre Eiffel", "Paris", 48.85826, 2.2945, 600, 1],
+  ["notre-dame-de-paris", "Notre-Dame de Paris", "Catedral de Notre-Dame", "Paris", 48.853, 2.3499, 400, 1],
+  ["sagrada-familia", "Sagrada Família", "Sagrada Familia", "Barcelona", 41.4036, 2.1744, 400, 1],
+  ["st-patrick-s-cathedral", "St. Patrick's Cathedral", "Catedral de San Patricio", "Nueva York", 40.7585, -73.976, 400, 1],
+  ["tower-of-pisa", "Leaning Tower of Pisa", "Torre de Pisa", "Pisa", 43.723, 10.3966, 250, 1],
+  ["anitkabir", "Anıtkabir", "Anıtkabir", "Ankara", 39.925, 32.8369, 600, 1],
+  ["roman-forum", "Roman Forum", "Foro Romano", "Roma", 41.8925, 12.4853, 600, 1],
+];
 /** The search service and the list of monuments of the site. */
 const answers = (features: unknown[] | undefined, asked: string[] = []) => (url: string) => {
   asked.push(url);
@@ -22,7 +29,7 @@ test("the query travels encoded and cannot add parameters", async () => {
   const url = new URL(asked.find((u) => u.includes("photon"))!);
   assert.equal(url.origin + url.pathname, "https://photon.komoot.io/api/");
   assert.equal(url.searchParams.get("q"), query);
-  assert.deepEqual(url.searchParams.getAll("limit"), ["6"]);
+  assert.deepEqual(url.searchParams.getAll("limit"), ["15"]);
 });
 
 test("results that repeat, have no name or lie off the map are left out", async () => {
@@ -41,6 +48,51 @@ test("landmarks are found in both languages even when the search service is down
     assert.equal(hit.id, "eiffel-tower");
   }
   await assert.rejects(withFetch(answers(undefined), () => search("zzzz")), /503/);
+});
+
+test("landmarks are found whatever the punctuation, the articles and the order of the words", async () => {
+  for (const [query, id] of [
+    ["Notre-Dame", "notre-dame-de-paris"], ["Eiffel, Paris", "eiffel-tower"], ["la sagrada familia", "sagrada-familia"],
+    ["the eiffel tower", "eiffel-tower"], ["barcelona sagrada familia", "sagrada-familia"], ["saint patricks", "st-patrick-s-cathedral"],
+    ["st patrick’s", "st-patrick-s-cathedral"], ["anitkabir", "anitkabir"],
+  ]) {
+    const [hit] = await withFetch(answers(undefined), () => search(query));
+    assert.equal(hit.id, id, query);
+  }
+  // A city alone is not its monuments, and signs alone are nothing.
+  assert.deepEqual(await withFetch(answers([]), () => search("Barcelona")), []);
+  assert.deepEqual(await withFetch(answers([]), () => search("--")), []);
+});
+
+test("a city by its Spanish name goes before villages and monuments", async () => {
+  const [hit, next] = await withFetch(answers([
+    feature(-67, -28, { name: "Roma", type: "city", country: "Argentina" }),
+    feature(12.48, 41.89, { name: "Rome", type: "city", country: "Italy" }),
+  ]), () => search("roma"));
+  assert.deepEqual([hit.name, next.id], ["Rome", "roman-forum"]);
+});
+
+test("the city goes before the province of the same name", async () => {
+  const [hit] = await withFetch(answers([
+    feature(-5.68, 37.46, { name: "Sevilla", type: "county", country: "Spain" }),
+    feature(-5.99, 37.39, { name: "Seville", type: "city", country: "Spain" }),
+  ]), () => search("Sevilla"));
+  assert.equal(hit.name, "Seville");
+});
+
+test("a landmark by its exact Spanish name goes first and is not repeated", async () => {
+  const hits = await withFetch(answers([
+    feature(-100, 25, { name: "Torre de Pisa", type: "house", country: "Mexico" }),
+    feature(10.3966, 43.7231, { name: "Leaning Tower of Pisa", type: "house", country: "Italy" }),
+  ]), () => search("torre de pisa"));
+  assert.deepEqual(hits.map((h) => [h.name, h.detail]), [["Leaning Tower of Pisa", "Landmark"], ["Torre de Pisa", "Mexico"]]);
+});
+
+test("a repeated search is not asked again, but a failed one is", async () => {
+  const asked: string[] = [];
+  await assert.rejects(withFetch(answers(undefined, asked), () => search("Osona")));
+  for (let i = 0; i < 2; i++) await withFetch(answers([feature(2.25, 41.93, { name: "Osona" })], asked), () => search("Osona"));
+  assert.equal(asked.filter((u) => u.includes("photon")).length, 2);
 });
 
 test("a point without an answer has no name instead of an error", async () => {

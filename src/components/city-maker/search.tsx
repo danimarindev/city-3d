@@ -48,25 +48,23 @@ export function PlaceSearch({ onPick }: { onPick: (hit: Hit) => void }) {
           if (hurry && hits[0]) return pick(hits[0]);
           setFound({ query, hits });
           setActive(0);
-          setEager("");
         })
         .catch(() => {
           if (control.signal.aborted) return;
           setFound({ query, hits: [], failed: true });
-          setEager("");
         });
-    }, hurry ? 0 : 280);
+    }, hurry ? 0 : 400);
     return () => {
       clearTimeout(timer);
       control.abort();
     };
   }, [query, hurry, tries]);
 
-  const waiting = hurry && query.length > 1;
+  const waiting = hurry && query.length > 1 && found?.query !== query;
   // While a word grows its last results stay, but those of another word must not be there to tap.
   const related = !!found && (query.startsWith(found.query) || found.query.startsWith(query));
   const hits = query.length > 1 && !waiting && related ? found.hits : [];
-  const settled = found?.query === query && !waiting;
+  const settled = found?.query === query;
   // Phones hide the keyboard, and with it the focus, on Enter.
   const visible = waiting || (open && query.length > 1 && (hits.length > 0 || settled));
 
@@ -80,7 +78,9 @@ export function PlaceSearch({ onPick }: { onPick: (hit: Hit) => void }) {
         if (settled && hits[active]) pick(hits[active]);
         else if (query.length > 1) {
           setOpen(true);
+          if (settled && !found.failed) return;
           setEager(query);
+          setFound(undefined);
           if (found?.failed) setTries((n) => n + 1);
         }
       }}
