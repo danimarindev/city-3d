@@ -17,7 +17,7 @@ import { LAMP_HEIGHT, openness, placeIn, REACH, shadeOf, SOFTBOX, TABLE, TABLE_S
 import { buildingTint, landmarkTint, propTint } from "./tint";
 import type { CityData } from "./tiles";
 import { treeMesh, treeTint } from "./trees";
-import { openingView, quarter } from "./view";
+import { mapTones, openingView, quarter, towardsSun } from "./view";
 
 /**
  * The picture that X and others show for a link: the page's scene and light, drawn without a
@@ -218,8 +218,7 @@ function pointCamera(corners: Float32Array, materials: Float32Array, city: CityD
 
 /** The same scene from the sun, keeping only what is nearest to it. */
 async function castShadows(corners: Float32Array, size: number, look: Look, turn: number, near: Float32Array, breathe: Breathe) {
-  const azimuth = ((look.sun.azimuth + turn * 90) * Math.PI) / 180, height = (look.sun.height * Math.PI) / 180;
-  const sun = new Vector3(Math.sin(azimuth) * Math.cos(height), Math.sin(height), -Math.cos(azimuth) * Math.cos(height));
+  const sun = towardsSun(look, turn);
   const right = sun.clone().cross(new Vector3(0, 1, 0)).normalize();
   const up = right.clone().cross(sun);
   const scale = SUN_MAP / (size * 1.5), middle = SUN_MAP / 2;
@@ -300,17 +299,6 @@ function snowfall(picture: Buffer, camera: ReturnType<typeof pointCamera>, floor
       }
     }
   }
-}
-
-/** Khronos PBR Neutral, the tone mapping of the page. Changes the colour in place. */
-function mapTones(c: Rgb) {
-  const min = Math.min(c[0], c[1], c[2]);
-  const offset = min < 0.08 ? min - 6.25 * min * min : 0.04;
-  const peak = Math.max(c[0], c[1], c[2]) - offset;
-  const newPeak = peak > 0.76 ? 1 - 0.0576 / (peak - 0.52) : peak;
-  const gray = peak > 0.76 ? 1 - 1 / (0.15 * (peak - newPeak) + 1) : 0;
-  const scale = peak > 0.76 ? newPeak / peak : 1;
-  for (let k = 0; k < 3; k++) c[k] = (c[k] - offset) * scale * (1 - gray) + newPeak * gray;
 }
 
 export async function renderCard(city: CityData, area: Area): Promise<Buffer> {

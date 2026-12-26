@@ -1,4 +1,4 @@
-import { Color, Vector3 } from "three";
+import { Color, MathUtils, Vector3 } from "three";
 import type { Look } from "./looks";
 import type { CityData } from "./tiles";
 
@@ -20,6 +20,23 @@ export function openingView(city: Pick<CityData, "size" | "tallest" | "landmarks
   const back = 1 + Math.max(0, high - (monument ? 0.4 : 0.35)) * 0.95;
   const eye = new Vector3(1.25, monument ? 1.24 : 1.45, 1.95).multiplyScalar(size * back).applyAxisAngle(new Vector3(0, 1, 0), (-quarter(city) * Math.PI) / 2).add(target);
   return { eye, target };
+}
+
+/** The sun turns with the front of the monument: `turn` counts quarters. */
+export function towardsSun({ sun }: Look, turn = 0) {
+  const height = MathUtils.degToRad(sun.height), azimuth = MathUtils.degToRad(sun.azimuth + turn * 90);
+  return new Vector3(Math.sin(azimuth) * Math.cos(height), Math.sin(height), -Math.cos(azimuth) * Math.cos(height));
+}
+
+/** Khronos PBR Neutral, the tone mapping of the page. Changes the colour in place. */
+export function mapTones(c: [number, number, number]) {
+  const min = Math.min(c[0], c[1], c[2]);
+  const offset = min < 0.08 ? min - 6.25 * min * min : 0.04;
+  const peak = Math.max(c[0], c[1], c[2]) - offset;
+  const newPeak = peak > 0.76 ? 1 - 0.0576 / (peak - 0.52) : peak;
+  const gray = peak > 0.76 ? 1 - 1 / (0.15 * (peak - newPeak) + 1) : 0;
+  const scale = peak > 0.76 ? newPeak / peak : 1;
+  for (let k = 0; k < 3; k++) c[k] = (c[k] - offset) * scale * (1 - gray) + newPeak * gray;
 }
 
 const UP = new Vector3(0, 1, 0);
@@ -109,23 +126,16 @@ export function drawnBase(look: Look) {
     const at = new Vector3(x, y, z).sub(eye), depth = at.dot(ahead);
     return `${((at.dot(right) / depth) * 1000).toFixed(1)},${((-at.dot(up) / depth) * 1000).toFixed(1)}`;
   };
-  const height = (look.sun.height * Math.PI) / 180, azimuth = (look.sun.azimuth * Math.PI) / 180;
-  const sun = new Vector3(Math.sin(azimuth) * Math.cos(height), Math.sin(height), -Math.cos(azimuth) * Math.cos(height));
+  const sun = towardsSun(look);
   /** The colour that the lights of the scene give to a face. */
   const lit = (color: string, normal: Vector3, glow = 0) => {
     const own = new Color(color), sky = new Color(look.ambient.sky), ground = new Color(look.ambient.ground);
     const light = ground.lerp(sky, normal.y / 2 + 0.5).multiplyScalar(look.ambient.power / Math.PI);
     light.add(new Color(look.sun.color).multiplyScalar((look.sun.power / Math.PI) * Math.max(0, normal.dot(sun))));
     const c = own.clone().multiply(light).add(own.multiplyScalar(glow));
-    // The tone mapping of the scene, as in three.
-    const low = Math.min(c.r, c.g, c.b), dim = low < 0.08 ? low - 6.25 * low * low : 0.04;
-    c.addScalar(-dim);
-    const peak = Math.max(c.r, c.g, c.b), most = 0.8 - 0.04;
-    if (peak > most) {
-      const next = 1 - (1 - most) ** 2 / (peak + 1 - 2 * most);
-      c.multiplyScalar(next / peak).lerp(new Color(next, next, next), 1 - 1 / (0.15 * (peak - next) + 1));
-    }
-    return `#${c.getHexString()}`;
+    const rgb: [number, number, number] = [c.r, c.g, c.b];
+    mapTones(rgb);
+    return `#${c.fromArray(rgb).getHexString()}`;
   };
   const face = (points: [number, number, number][], fill: string) => ({ points: points.map((p) => on(...p)).join(" "), fill });
   const h = size / 2, w = size * 0.5175, top = deck - thick;

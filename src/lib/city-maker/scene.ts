@@ -10,7 +10,7 @@ import { grounded, rising, studioTable, uniforms, type Uniforms } from "./facade
 import { paintGround, plantTrees } from "./ground";
 import { carFleet, sailing, snowfall } from "./life";
 import { LOOK, type Look } from "./looks";
-import type { MeshData } from "./mesh";
+import { geometryOf } from "./buffer-geometry";
 import type { Model } from "./prepare";
 import { INK, outlines } from "./outline";
 import { atOnce, shadeOf, tableShadow, TABLE_SIDE } from "./shade";
@@ -18,7 +18,7 @@ import { planTraffic, type Trip } from "./streets";
 import { buildingTint, landmarkTint, propTint } from "./tint";
 import type { CityData } from "./tiles";
 import { treeMesh, treeTint } from "./trees";
-import { boxOf, openingView, outline, quarter, sweptBox, uprightView, waitingOutline, waitingView, type Box } from "./view";
+import { boxOf, openingView, outline, quarter, sweptBox, towardsSun, uprightView, waitingOutline, waitingView, type Box } from "./view";
 
 const CREDIT = "© OpenStreetMap contributors, Overture Maps Foundation, OpenMapTiles, OpenFreeMap";
 const GROW_SECONDS = 1.75;
@@ -34,24 +34,6 @@ const PLAN_SLICE = 8;
 /** Milliseconds between frames of a calm touch screen, to spare the battery, and when to give up sharpness. */
 const TOUCH_FRAME = 1000 / 30;
 const SLOW_FRAME = 40;
-
-function geometryOf({ position, normal, index, uvs }: MeshData) {
-  const g = new T.BufferGeometry();
-  g.setAttribute("position", new T.BufferAttribute(position, 3));
-  g.setAttribute("normal", new T.BufferAttribute(normal, 3));
-  g.setAttribute("color", new T.BufferAttribute(new Float32Array(position.length), 3));
-  g.setAttribute("uv", new T.BufferAttribute(uvs, 2));
-  if (index) g.setIndex(new T.BufferAttribute(index, 1));
-  return g;
-}
-
-function forest({ position, normal }: ReturnType<typeof treeMesh>) {
-  const g = new T.BufferGeometry();
-  g.setAttribute("position", new T.BufferAttribute(position, 3));
-  g.setAttribute("normal", new T.BufferAttribute(normal, 3));
-  g.setAttribute("color", new T.BufferAttribute(new Float32Array(position.length), 3));
-  return g;
-}
 
 function disposeAll(root: T.Object3D) {
   const materials = new Set<T.MeshStandardMaterial>();
@@ -97,7 +79,7 @@ function buildModel({ city, shell, marks, props, deck, trees: planted, shade: sh
 
   const trees = planted ?? plantTrees(city, detail > 2048 ? 3500 : 1500);
   const grove = trees.length ? treeMesh(trees) : undefined;
-  const wood = grove && forest(grove);
+  const wood = grove && geometryOf(grove);
   if (wood) grown("trees", wood, false);
 
   const canvas = document.createElement("canvas");
@@ -230,12 +212,6 @@ type Staged = {
   /** What it casts on the table in its look. */
   shadow?: T.DataTexture;
 };
-
-/** The sun turns with the front of the monument: `turn` counts quarters. */
-function towardsSun({ sun }: Look, turn: number) {
-  const height = T.MathUtils.degToRad(sun.height), azimuth = T.MathUtils.degToRad(sun.azimuth + turn * 90);
-  return new T.Vector3(Math.sin(azimuth) * Math.cos(height), Math.sin(height), -Math.cos(azimuth) * Math.cos(height));
-}
 
 /** Gives a model the look of its area, with all that takes time: what follows has to run without a jerk. */
 function dress(s: Staged) {

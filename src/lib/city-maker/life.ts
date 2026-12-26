@@ -1,6 +1,7 @@
 import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { buildBoat, cruisePose, type Cruise } from "./boats";
+import { geometryOf } from "./buffer-geometry";
 import { mesher } from "./mesh";
 import { CAR, LOOP, pose, STEP, type Trip } from "./streets";
 
@@ -234,11 +235,7 @@ export function sailing() {
         // Built at the origin, looking to +z, and then moved.
         buildBoat(shell, { ...cruise, x: 0, z: 0, dx: 0, dz: 1 });
         const { position, normal, index, tags } = shell.data();
-        const geometry = new T.BufferGeometry()
-          .setAttribute("position", new T.BufferAttribute(position, 3))
-          .setAttribute("normal", new T.BufferAttribute(normal, 3))
-          .setAttribute("color", new T.BufferAttribute(new Float32Array(position.length), 3))
-          .setIndex(new T.BufferAttribute(index, 1));
+        const geometry = geometryOf({ position, normal, index });
         const mesh = new T.Mesh(geometry, material);
         mesh.receiveShadow = true;
         group.add(mesh);
