@@ -118,8 +118,11 @@ const toHit = ({ id, name, detail, lat, lon }: Town): Hit => ({ id, name, detail
 const answers = new Map<string, Feature[]>();
 const KEPT = 50;
 
+const searchPath = (query: string) => `api/?limit=15&lang=en&q=${encodeURIComponent(query)}`;
+export const hasSearch = (query: string) => answers.has(searchPath(query));
+
 async function searchTowns(query: string, signal: AbortSignal): Promise<Town[]> {
-  const path = `api/?limit=15&lang=en&q=${encodeURIComponent(query)}`;
+  const path = searchPath(query);
   let features = answers.get(path);
   if (!features) {
     features = await ask(path, 8000, signal);

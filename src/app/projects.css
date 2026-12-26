@@ -36,8 +36,12 @@ img { max-width: 100%; height: auto }
   display: grid;
   /* The controls take what they need, and the model gets the rest. */
   grid-template: auto minmax(0, 1fr) auto auto / minmax(0, 1fr);
-  --side: 28px;
-  padding: 24px var(--side) 16px;
+  --side: max(clamp(16px, 2.4vw, 40px), env(safe-area-inset-left), env(safe-area-inset-right));
+  --top: calc(clamp(14px, 2.4vw, 32px) + env(safe-area-inset-top));
+  --foot: calc(46px + env(safe-area-inset-bottom));
+  --floating: #101b2cce;
+  --shadow: 0 4px 14px #08132917, 0 1px 3px #0813290f;
+  padding: var(--top) var(--side) 0;
   overflow: clip;
   background: var(--sky);
   color: var(--ink);
@@ -84,8 +88,8 @@ img { max-width: 100%; height: auto }
 @media (hover: hover) {
   .maker-button:hover:enabled { border-color: var(--ink) }
   .maker-primary:hover:enabled { background: color-mix(in srgb, var(--ink) 86%, var(--sky)) }
-  .maker-top nav button:hover { text-decoration: underline; text-underline-offset: 4px }
-  .maker-choices button:hover { background: color-mix(in srgb, var(--ink) 9%, transparent) }
+  .maker-lights button:hover, .maker-size:hover, .maker-map-button:hover, .maker-clear:hover { background: #ffffff19 }
+  .maker-cinema:hover:enabled, .maker-reset:hover:enabled { background: #101b2cef }
 }
 .maker-label { display: inline-grid; justify-items: center }
 .maker-label > span { grid-area: 1 / 1; transition: opacity 120ms }
@@ -97,56 +101,92 @@ img { max-width: 100%; height: auto }
 }
 @media not (pointer: coarse) { .with-finger { display: none } }
 
-.maker-top { position: relative; z-index: 2; display: flex; flex-wrap: wrap; gap: 10px; pointer-events: none }
-.maker-top > * { pointer-events: auto }
-.maker-top nav { position: relative; display: flex; gap: 2px; margin-left: 6px }
-.maker-top nav button { height: 44px; padding: 0 10px; font-size: 14px; white-space: nowrap; border-radius: 10px }
-/* Room for the bold name: the others must not move when one is chosen. */
-.maker-top nav span { display: grid }
-.maker-top nav span::after { content: attr(data-name) / ""; height: 0; overflow: hidden; visibility: hidden; font-weight: 700 }
-.maker-top nav button[aria-pressed="true"] { font-weight: 700 }
-
-.maker-search { position: relative; width: 320px }
-.maker-search > svg { position: absolute; left: 14px; top: 13px; pointer-events: none }
+.maker-top, .maker-panel, .maker-credit {
+  position: relative;
+  z-index: 1;
+  pointer-events: none;
+  transition: opacity 180ms ease, visibility 180ms;
+}
+.maker-top { z-index: 2; display: flex; align-items: center; gap: 10px }
+.maker-top > *, .maker-panel button, .maker-choices, .maker-credit > * { pointer-events: auto }
+.maker-location, .maker-cinema, .maker-share, .maker-reset, .maker-choices {
+  display: flex;
+  align-items: center;
+  background: var(--floating);
+  color: #fff;
+  border-radius: 999px;
+  box-shadow: var(--shadow), inset 0 0 0 1px #ffffff20;
+}
+.maker-top button, .maker-panel button { transition: background-color 140ms, scale 140ms }
+.maker-top button:enabled:active, .maker-panel button:enabled:active { scale: .94 }
+.maker-cinema, .maker-share, .maker-reset, .maker-map-button, .maker-clear, .maker-size, .maker-lights button {
+  justify-content: center;
+  gap: 9px;
+  height: 46px;
+  font-size: 15px;
+  font-weight: 550;
+}
+.maker-cinema, .maker-share { padding: 0 19px }
+.maker-share { background: #fff; color: #112036 }
+.maker-location { position: relative; width: min(360px, 45vw); margin-right: auto }
+.maker-map-button, .maker-clear { display: flex; align-items: center; width: 44px; height: 44px; border-radius: 50% }
+.maker-map-button { flex: none; position: relative; margin-right: 3px }
+.maker-map-button::before, .maker-size::before {
+  content: "";
+  position: absolute;
+  left: -1px;
+  height: 20px;
+  width: 1px;
+  background: #ffffff40;
+}
+.maker-search { flex: 1; min-width: 0 }
+.maker-field { position: relative }
+.maker-clear { position: absolute; right: 0; top: 1px }
+.maker-search input:not(:placeholder-shown) { padding-right: 44px }
+.maker-field > svg { position: absolute; left: 17px; top: 14px; pointer-events: none }
 .maker-search input {
   width: 100%;
-  height: 44px;
-  padding: 0 14px 0 42px;
-  border: 1px solid var(--ink);
-  border-radius: 10px;
-  background: var(--surface);
-  color: inherit;
-  /* Smaller text makes iPhones zoom in on focus. */
+  height: 46px;
+  padding: 0 8px 0 45px;
+  border-radius: 30px;
   font-size: 16px;
 }
-.maker-search input:focus-visible { outline-offset: -1px }
-.maker-search input::placeholder { color: inherit; opacity: 0.85 }
+.maker-location:has(input:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px }
+.maker-search input:focus-visible { outline: none }
+.maker-search input::placeholder { color: inherit; opacity: .84; text-overflow: ellipsis }
 .maker-search input:placeholder-shown { text-overflow: ellipsis }
 .maker-search ul {
   position: absolute;
   z-index: 1;
-  top: 50px;
+  top: 54px;
   left: 0;
   right: 0;
-  /* Room for the keyboard of a phone. */
-  max-height: 45dvh;
+  max-height: min(440px, 45dvh);
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 5px;
-  border: 1px solid var(--rule);
-  border-radius: 10px;
-  background: var(--surface);
-  box-shadow: 0 12px 32px #0003;
+}
+.maker-search ul, .maker-actions, .maker-sizes {
+  padding: 6px;
+  border: 1px solid #ffffff24;
+  border-radius: 20px;
+  background: #172336fa;
+  color: #fff;
+  box-shadow: 0 12px 32px #07132333;
   animation: maker-in 140ms ease-out;
 }
-.maker-search li { padding: 9px; border-radius: 6px; font-size: 15px; line-height: 1.35; cursor: pointer }
+.maker-search li { min-height: 44px; padding: 11px 12px; border-radius: 14px; font-size: 15px; line-height: 1.4; cursor: pointer }
+.maker-search li strong { font-weight: 550 }
+.maker-search li svg { display: inline-block; vertical-align: -2px; margin-right: 10px; opacity: .65 }
+.maker-search [data-examples] { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) }
+.maker-search [data-examples] li { font-size: 14px; padding: 11px 9px }
+.maker-search [data-examples] li.empty { grid-column: 1 / -1; color: #b6c4da; font-size: 13px; font-weight: 550; min-height: 0 }
 .maker-search li span { font-size: 14px; opacity: 0.8 }
 .maker-search li.empty { cursor: default }
 .maker-search li:active:not(.empty), .maker-search li[aria-selected="true"] {
-  background: color-mix(in srgb, var(--ink) 12%, transparent);
+  background: #ffffff1a;
 }
 @media (hover: hover) {
-  .maker-search li:hover:not(.empty) { background: color-mix(in srgb, var(--ink) 12%, transparent) }
+  .maker-search li:hover:not(.empty) { background: #ffffff1a }
 }
 @keyframes maker-in {
   from { opacity: 0; translate: 0 6px }
@@ -196,18 +236,14 @@ img { max-width: 100%; height: auto }
 .maker-status button { text-decoration: underline; text-underline-offset: 3px; font-weight: 600 }
 
 .maker-panel {
-  position: relative;
-  z-index: 1;
   display: grid;
-  grid-template: 1fr auto auto / minmax(0, 1fr) auto;
-  align-items: end;
-  gap: 10px 24px;
-  pointer-events: none;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 16px;
 }
-.maker-panel button { pointer-events: auto }
-.maker-title { grid-row: span 2; container-type: inline-size }
+.maker-title { container-type: inline-size }
 .maker-title h1 {
-  --most: clamp(40px, 6vw, 88px);
+  --most: clamp(36px, 4vw, 64px);
   /* As large as lets the longest word fit, and the whole name on one line if it does not have to be
      much smaller for it. `--word` and `--name` are their lengths in ems: see maker.tsx. */
   font-size: max(16px, min(var(--most), 100cqi / var(--word), max(100cqi / var(--name), var(--most) * 0.66)));
@@ -217,36 +253,92 @@ img { max-width: 100%; height: auto }
   text-wrap: balance;
   overflow-wrap: anywhere;
 }
-.maker-title p { margin: 10px 0 0; font-size: 16px; line-height: 24px; font-variant-numeric: tabular-nums }
-/* One line in its column: it is 24 ems long. */
-.maker-title .maker-pitch { font-size: clamp(14px, 100cqi / 24.2, 18px); font-weight: 600 }
-.maker-title label { pointer-events: auto; cursor: pointer }
-.maker-choices, .maker-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px }
-.maker-choices > div {
-  display: flex;
-  padding: 3px;
-  border: 1px solid var(--rule);
-  border-radius: 10px;
-  background: var(--surface);
-}
-.maker-choices button {
+.maker-title p {
   display: flex;
   align-items: center;
-  gap: 7px;
-  justify-content: center;
-  height: 36px;
-  padding: 0 11px;
-  border-radius: 7px;
+  gap: 6px;
+  margin-top: 9px;
   font-size: 14px;
-  white-space: nowrap;
-  transition: scale 160ms;
+  font-variant-numeric: tabular-nums;
+  opacity: .82;
 }
-.maker-choices button[aria-pressed="true"] { background: var(--ink); color: var(--sky) }
-.maker-choices i { width: 14px; height: 14px; border-radius: 50%; border: 1px solid #0003 }
-.maker-note { grid-column: 1 / -1; min-height: 20px; font-size: 14px; line-height: 20px; text-align: right; overflow-wrap: anywhere }
-/* The link stays here to be selected when the browser does not let the page copy it. */
-.maker-note:not(:empty) { pointer-events: auto; animation: maker-in 200ms ease-out }
-.maker-credit { position: relative; z-index: 1; margin-top: 12px; font-size: 12px; line-height: 1.4 }
+.maker-reset { width: 46px; height: 46px }
+.maker-choices { padding: 6px; gap: 6px }
+.maker-lights { display: flex; gap: 4px }
+.maker-lights button {
+  display: flex;
+  align-items: center;
+  position: relative;
+  width: 46px;
+  border-radius: 50%;
+}
+.maker-lights button:nth-child(1) { color: #abe4ff }
+.maker-lights button:nth-child(2) { color: #ffdd87 }
+.maker-lights button:nth-child(3) { color: #ffa58a }
+.maker-lights button:nth-child(4) { color: #d3baff }
+.maker-lights button:nth-child(5) { color: #a4bdff }
+.maker-lights button[aria-pressed=true] { color: #10233b; background: #fff }
+.maker-lights button::after {
+  content: attr(data-label);
+  position: absolute;
+  bottom: calc(100% + 15px);
+  padding: 6px 11px;
+  background: #172336;
+  color: #fff;
+  border-radius: 10px;
+  font-size: 13px;
+  opacity: 0;
+  transition: opacity 120ms;
+  pointer-events: none;
+}
+.maker-lights button:focus-visible::after { opacity: 1 }
+@media (hover: hover) {
+  .maker-lights button:hover::after { opacity: 1 }
+}
+.maker-size { position: relative; display: flex; align-items: center; width: 103px; border-radius: 0 30px 30px 0; white-space: nowrap }
+.maker-sizes, .maker-actions {
+  position: fixed;
+  inset: auto var(--side) auto auto;
+  margin: 0;
+  overscroll-behavior: contain;
+  pointer-events: auto;
+  max-height: calc(100dvh - 116px);
+}
+.maker-sizes { bottom: calc(var(--foot) + 77px); width: 152px }
+.maker-actions { top: calc(var(--top) + 54px); width: min(245px, 100vw - 32px) }
+.maker-actions button, .maker-sizes button {
+  width: 100%;
+  height: 44px;
+  justify-content: flex-start;
+  gap: 12px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 14px;
+  background: none;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 500;
+}
+.maker-actions .maker-label { justify-items: start }
+.maker-sizes button { display: flex; justify-content: space-between; align-items: center }
+.maker-actions button:enabled:hover, .maker-sizes button:hover, .maker-sizes button[aria-pressed=true] { background: #ffffff1a }
+.maker-note:not(:empty) { padding: 10px 12px; font-size: 14px; overflow-wrap: anywhere }
+.maker-credit {
+  display: flex;
+  align-items: center;
+  height: var(--foot);
+  padding-bottom: env(safe-area-inset-bottom);
+  font-size: 12px;
+  gap: 18px;
+}
+.maker-credit > * { display: flex; align-items: center; gap: 5px; height: 100%; text-decoration: none; opacity: .78 }
+.maker-credit > *:hover { text-decoration: underline; opacity: 1 }
+
+.maker[data-cinema] :is(.maker-top, .maker-panel, .maker-credit), body:has(.maker[data-cinema]) .consent {
+  opacity: 0;
+  visibility: hidden;
+}
+.maker[data-cinema] .maker-view { outline: none }
 
 .maker-picker[open], .maker-picture[open] { animation: maker-open 220ms cubic-bezier(0.2, 0.8, 0.3, 1) }
 .maker-picker[open]::backdrop, .maker-picture[open]::backdrop { animation: maker-dim 220ms ease-out }
@@ -340,59 +432,71 @@ img { max-width: 100%; height: auto }
 .maker-picture footer div > * { flex: 1; padding: 0 10px; text-decoration: none }
 .maker-picture :focus-visible { outline: 2px solid currentColor; outline-offset: 2px }
 
-/* The controls take the bottom of the screen. */
-@media (min-width: 601px) {
-  body:has(.maker) .consent { top: 84px; bottom: auto }
+.maker-info {
+  margin: auto;
+  width: min(390px, 100vw - 32px);
+  padding: 20px;
+  background: var(--sky);
+  color: var(--ink);
+  border-radius: 20px;
+  font-size: 15px;
+  line-height: 1.65;
 }
-@media (min-width: 601px) and (max-width: 1100px) and (min-height: 501px) {
-  /* The examples have a row of their own there. */
-  body:has(.maker) .consent { top: 130px }
-}
+.maker-info::backdrop { background: #07101ca8 }
+.maker-info h2 { font-size: 20px; font-weight: 650; margin-bottom: 12px }
+.maker-info .maker-close { position: absolute; top: 0; right: 0 }
+.maker-info button:not(.maker-close) { text-decoration: underline }
 
-/* All in one row down to the width where the examples get their own: the height is for the model. */
-@media (min-width: 1180px) and (max-width: 1290px) {
-  .maker-search { width: min(320px, 100vw - 925px) }
-  .maker-top nav button { padding: 0 6px }
-}
-@media (max-width: 1100px) {
-  /* To both edges of the screen: a name cut there says that there are more. */
-  .maker-top nav { flex: 0 0 calc(100% + 2 * var(--side)); margin: 0 calc(-1 * var(--side)); padding: 0 18px; overflow-x: auto; scrollbar-width: none }
-  .maker-panel { grid-template: none / minmax(0, 1fr); gap: 12px }
-  .maker-title { grid-row: auto }
-  .maker-choices, .maker-actions { justify-content: flex-start }
-  .maker-note { text-align: left }
-}
+body:has(.maker) .consent { top: calc(clamp(14px, 2.4vw, 32px) + 56px + env(safe-area-inset-top)); bottom: auto }
+body:has(.maker-search ul:not([hidden])) .consent { visibility: hidden }
 @media (pointer: coarse) {
-  .maker-choices > div { padding: 0 }
-  .maker-choices button { height: 44px; border-radius: 9px }
-  .maker-search li { min-height: 44px; padding: 11px 9px }
   .consent button { height: 44px }
 }
+@media (max-width: 760px) {
+  .maker-top { gap: 8px }
+  .maker-cinema span, .maker-share span { display: none }
+  .maker-cinema, .maker-share { flex: none; width: 46px; padding: 0 }
+  .maker-location { flex: 1; min-width: 0; max-width: 360px }
+  .maker-lights { gap: 0 }
+  .maker-lights button { width: 44px; height: 44px }
+  .maker-size { width: 88px; gap: 5px; font-size: 14px }
+  .maker-credit { font-size: 11px; gap: 14px }
+  .maker-title h1 { --most: 34px; line-height: 1.08; max-height: 2.16em; overflow: hidden }
+  .maker-title p { font-size: 13px; margin-top: 4px }
+}
+@media (max-width: 630px) and (min-height: 501px), (max-width: 519px) {
+  .maker-panel { grid-template-columns: minmax(0, 1fr) auto; gap: 16px 8px }
+  .maker-choices { grid-column: 1 / -1; padding: 5px }
+  .maker-lights { flex: 1; justify-content: space-between }
+  .maker-lights button { flex: 1; min-width: 0; max-width: 54px; aspect-ratio: 1; height: auto; min-height: 44px; border-radius: 99px }
+  .maker-credit { justify-content: center }
+  .maker-sizes { bottom: calc(var(--foot) + 72px) }
+  .maker-location { position: static }
+}
+@media (max-width: 359px) {
+  .maker { --side: max(10px, env(safe-area-inset-left), env(safe-area-inset-right)) }
+  .maker-top { gap: 5px }
+  .maker-size { width: 72px; font-size: 13px; gap: 2px }
+  .maker-choices { gap: 4px; padding: 4px }
+  .maker-title h1 { --most: 28px }
+  .maker-credit { gap: 10px }
+  .maker-field > svg { left: 11px }
+  .maker-search input { padding-left: 35px }
+  .maker-search li svg { margin-right: 5px }
+}
+@media (max-height: 500px) {
+  .maker { --top: max(6px, env(safe-area-inset-top)); --foot: calc(30px + env(safe-area-inset-bottom)) }
+  .maker-title h1 { --most: 24px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+  .maker-title p { display: none }
+  .maker-panel { gap: 6px }
+  .maker-credit { font-size: 11px; gap: 12px }
+}
+@media (min-width: 520px) and (max-width: 630px) and (max-height: 500px) {
+  .maker-title h1 { --most: 20px }
+  .maker-size { width: 78px }
+  .maker-choices { padding: 4px }
+}
 @media (max-width: 600px) {
-  .maker { --side: 16px; padding: calc(12px + env(safe-area-inset-top)) var(--side) calc(8px + env(safe-area-inset-bottom)) }
-  .maker-top { gap: 4px 8px }
-  .maker-top .wide { display: none }
-  .maker-top .maker-button > span::first-letter { text-transform: uppercase }
-  .maker-top nav { padding: 0 4px }
-  .maker-top nav button { padding: 0 12px }
-  /* The places found take the whole row. */
-  .maker-search { position: static; flex: 1; width: auto; min-width: 0 }
-  .maker-panel { gap: 8px }
-  .maker-title h1 { --most: 34px }
-  .maker-title p { margin-top: 4px; font-size: 15px; line-height: 22px }
-  /* One line down to the narrowest phones. */
-  .maker-title .maker-pitch { font-size: min(15px, 3.9vw) }
-  .maker-choices { gap: 8px }
-  .maker-choices i { display: none }
-  .maker-choices > div { flex: 1 1 auto }
-  .maker-choices button { flex: 1 1 auto; padding: 0 6px }
-  .maker-actions { gap: 8px }
-  .maker-actions > * { padding: 0 10px; font-size: 14px }
-  .maker-actions .maker-primary { flex: 1; font-size: 15px }
-  .maker-actions .maker-primary [data-off] { display: none }
-  .maker-actions .maker-button svg { display: none }
-  .maker-note:empty { display: none }
-  .maker-credit { margin-top: 8px; font-size: 11px }
   .maker-picker footer { flex-direction: column; align-items: stretch; gap: 10px }
   .maker-picture footer div > * { padding: 0 8px; font-size: 14px }
   /* One row: the buttons of the page stay in sight, whatever the answer. */
@@ -408,55 +512,12 @@ img { max-width: 100%; height: auto }
     border-radius: 14px;
     box-shadow: none;
   }
-  /* Under the examples: the bottom of the screen has the buttons to share and the credits. */
-  body:has(.maker) .consent { top: calc(108px + env(safe-area-inset-top)); bottom: auto }
-  /* The places found open over the same spot. */
-  body:has(.maker-search ul:not([hidden])) .consent { visibility: hidden }
   .maker-status { padding: 10px 14px; font-size: 14px }
   .maker-status img { width: 220px; margin-bottom: 8px }
   body .consent p { font-size: 12px; line-height: 1.35 }
   body .consent button { height: 40px; padding: 0 12px }
 }
 
-/* The first iPhone SE: the model comes before the words. */
-@media (max-width: 359px) {
-  .maker-title h1 { --most: 26px }
-  .maker-title .maker-pitch { display: none }
-  .maker-actions { gap: 6px }
-  .maker-actions > * { padding: 0 7px; font-size: 13px }
-}
-
-/* A phone on its side: two rows above, two rows below, and the model between them. */
-@media (max-height: 500px) and (min-width: 601px) {
-  .maker { padding: 8px max(28px, env(safe-area-inset-right)) 6px max(28px, env(safe-area-inset-left)) }
-  .maker-top { flex-wrap: nowrap }
-  .maker-top nav { flex: 1; min-width: 0; margin: 0 -28px 0 0; padding: 0; overflow-x: auto; scrollbar-width: none }
-  .maker-search { width: 220px; flex: none }
-  .maker-panel { grid-template: none / minmax(0, 1fr) auto; gap: 6px 16px }
-  .maker-title { grid-row: span 2; align-self: center }
-  .maker-title h1 { --most: 24px; line-height: 1.1 }
-  .maker-title p, .maker-title .maker-pitch { margin-top: 2px; font-size: 13px; line-height: 1.3; text-wrap: balance }
-  .maker-choices, .maker-actions { flex-wrap: nowrap; justify-content: flex-end; gap: 8px }
-  .maker-choices i { display: none }
-  .maker-choices button { padding: 0 9px }
-  .maker-note:empty { display: none }
-  .maker-credit { margin-top: 6px; font-size: 11px; line-height: 1.35 }
-  .maker-status img { width: 200px; margin-bottom: 8px }
-  /* Beside the model, not over it. */
-  body:has(.maker) .consent { top: 60px; width: max(200px, 50vw - 170px); padding: 10px; gap: 8px }
-  body:has(.maker) .consent p { font-size: 12px; line-height: 1.35 }
-}
-
-/* The narrowest of them: the choices need a row of their own. */
-@media (max-height: 500px) and (min-width: 601px) and (max-width: 760px) {
-  .maker-title { grid-area: 1 / 1; min-width: 0 }
-  .maker-title h1 { overflow: hidden; white-space: nowrap; text-overflow: ellipsis }
-  .maker-title .maker-pitch { display: none }
-  .maker-actions { grid-area: 1 / 2 }
-  .maker-choices { grid-area: 2 / 1 / auto / span 2; justify-content: space-between }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .maker, .maker *, .maker *::after, .maker dialog::backdrop { transition: none !important; animation: none !important }
 }
-.maker-credit button { text-decoration: underline }

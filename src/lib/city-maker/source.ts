@@ -110,7 +110,7 @@ export async function downloadCity({ lat, lon, size }: Area, signal: AbortSignal
     }
   }
 
-  const [tiles, landmarks] = await Promise.all([Promise.all(jobs), monuments]);
-  return { lat, lon, size, cx, cy, metres, tiles, landmarks };
+  const [tiles, sights] = await Promise.all([Promise.all(jobs), monuments]);
+  return { lat, lon, size, cx, cy, metres, tiles, ...sights };
 }
 export type Download = Awaited<ReturnType<typeof downloadCity>> & { terrain?: Terrain };

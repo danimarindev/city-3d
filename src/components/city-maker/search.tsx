@@ -1,8 +1,11 @@
 "use client";
 
-import { Search } from "lucide-react";
+import { MapPin, Search, X } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
-import { searchPlaces, type Hit } from "@/lib/city-maker/geocode";
+import { EXAMPLES } from "@/lib/city-maker/area";
+import { hasSearch, searchPlaces, type Hit } from "@/lib/city-maker/geocode";
+
+const suggestions: Hit[] = EXAMPLES.map((place) => ({ ...place, id: place.name, detail: "" }));
 
 export function PlaceSearch({ onPick }: { onPick: (hit: Hit) => void }) {
   const [text, setText] = useState("");
@@ -31,6 +34,7 @@ export function PlaceSearch({ onPick }: { onPick: (hit: Hit) => void }) {
   }, []);
   const pick = (hit: Hit) => {
     latest.current(hit);
+    setActive(0);
     setText("");
     setFound(undefined);
     setEager("");
@@ -45,6 +49,7 @@ export function PlaceSearch({ onPick }: { onPick: (hit: Hit) => void }) {
     const timer = setTimeout(() => {
       searchPlaces(query, control.signal)
         .then((hits) => {
+          if (control.signal.aborted) return;
           if (hurry && hits[0]) return pick(hits[0]);
           setFound({ query, hits });
           setActive(0);
@@ -53,7 +58,7 @@ export function PlaceSearch({ onPick }: { onPick: (hit: Hit) => void }) {
           if (control.signal.aborted) return;
           setFound({ query, hits: [], failed: true });
         });
-    }, hurry ? 0 : 400);
+    }, hurry || hasSearch(query) ? 0 : 400);
     return () => {
       clearTimeout(timer);
       control.abort();
@@ -63,10 +68,14 @@ export function PlaceSearch({ onPick }: { onPick: (hit: Hit) => void }) {
   const waiting = hurry && query.length > 1 && found?.query !== query;
   // While a word grows its last results stay, but those of another word must not be there to tap.
   const related = !!found && (query.startsWith(found.query) || found.query.startsWith(query));
-  const hits = query.length > 1 && !waiting && related ? found.hits : [];
-  const settled = found?.query === query;
+  const hits = !query && open ? suggestions : query.length > 1 && !waiting && related ? found.hits : [];
+  const settled = !query || found?.query === query;
   // Phones hide the keyboard, and with it the focus, on Enter.
-  const visible = waiting || (open && query.length > 1 && (hits.length > 0 || settled));
+  const visible = waiting || (open && (hits.length > 0 || settled));
+
+  useEffect(() => {
+    if (visible && hits.length) document.getElementById(`${list}-${active}`)?.scrollIntoView({ block: "nearest" });
+  }, [active, visible, hits.length, list]);
 
   return (
     <form
@@ -78,46 +87,67 @@ export function PlaceSearch({ onPick }: { onPick: (hit: Hit) => void }) {
         if (settled && hits[active]) pick(hits[active]);
         else if (query.length > 1) {
           setOpen(true);
-          if (settled && !found.failed) return;
+          if (settled && !found?.failed) return;
           setEager(query);
           setFound(undefined);
           if (found?.failed) setTries((n) => n + 1);
         }
       }}
     >
-      <Search size={18} aria-hidden />
-      <input
-        ref={input}
-        id="place"
-        value={text}
-        onChange={(e) => {
-          setText(e.target.value);
-          setEager("");
-          setOpen(true);
-        }}
-        onFocus={() => setOpen(true)}
-        onBlur={() => setOpen(false)}
-        onKeyDown={(e) => {
-          if (e.key === "Escape") {
-            setOpen(false);
+      <div className="maker-field">
+        <Search size={18} aria-hidden />
+        <input
+          ref={input}
+          id="place"
+          value={text}
+          onChange={(e) => {
+            setText(e.target.value);
+            setActive(0);
             setEager("");
-          }
-          if (!visible || !hits.length || (e.key !== "ArrowDown" && e.key !== "ArrowUp")) return;
-          e.preventDefault();
-          setActive((i) => (i + (e.key === "ArrowDown" ? 1 : -1) + hits.length) % hits.length);
-        }}
-        placeholder="Your city or landmark"
-        aria-label="City or place"
-        role="combobox"
-        aria-expanded={visible}
-        aria-controls={list}
-        aria-activedescendant={visible && hits.length ? `${list}-${active}` : undefined}
-        aria-autocomplete="list"
-        autoComplete="off"
-        spellCheck={false}
-        enterKeyHint="search"
-      />
-      <ul id={list} role="listbox" aria-label="Places" hidden={!visible}>
+            setOpen(true);
+          }}
+          onFocus={() => setOpen(true)}
+          onClick={() => setOpen(true)}
+          onBlur={() => setOpen(false)}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") {
+              setOpen(false);
+              setEager("");
+            }
+            if (!visible || !hits.length) return;
+            const step = query ? 1 : 2;
+            const directions: Record<string, number> = { ArrowDown: step, ArrowUp: -step };
+            if (!query) Object.assign(directions, { ArrowLeft: -1, ArrowRight: 1 });
+            const offset = directions[e.key];
+            if (!offset) return;
+            e.preventDefault();
+            setActive((i) => (i + offset + hits.length) % hits.length);
+          }}
+          placeholder="Search places"
+          aria-label="City or place"
+          role="combobox"
+          aria-expanded={visible}
+          aria-controls={list}
+          aria-activedescendant={visible && hits.length ? `${list}-${active}` : undefined}
+          aria-autocomplete="list"
+          autoComplete="off"
+          spellCheck={false}
+          enterKeyHint="search"
+        />
+        {text && (
+          <button type="button" className="maker-clear" aria-label="Clear search" onPointerDown={(e) => e.preventDefault()} onClick={() => {
+            setActive(0);
+            setText("");
+            setEager("");
+            setFound(undefined);
+            input.current?.focus();
+          }}>
+            <X size={18} aria-hidden />
+          </button>
+        )}
+      </div>
+      <ul id={list} role="listbox" aria-label="Places" hidden={!visible} data-examples={!query || undefined}>
+        {!query && open && <li className="empty" role="presentation">Explore</li>}
         {hits.map((hit, i) => (
           <li
             key={hit.id}
@@ -128,11 +158,11 @@ export function PlaceSearch({ onPick }: { onPick: (hit: Hit) => void }) {
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => pick(hit)}
           >
-            <strong>{hit.name}</strong> <span>{hit.detail}</span>
+            {!query && <MapPin size={16} aria-hidden />}<strong>{hit.name}</strong> <span>{hit.detail}</span>
           </li>
         ))}
         {waiting && <li className="empty" role="presentation">Searching…</li>}
-        {!hits.length && settled && (
+        {query && !hits.length && settled && (
           <li className="empty" role="presentation">
             {found?.failed ? "Search is not answering. Pick the area on the map instead." : `Nothing found for “${query}”.`}
           </li>

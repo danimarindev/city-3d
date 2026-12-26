@@ -1,11 +1,20 @@
+import { ModelCache } from "./model-cache";
 import type { Area } from "./area";
 import { fetchTerrain } from "./elevation";
 import type { Model } from "./prepare";
 import { downloadCity } from "./source";
 
-/** One worker per square: terminating it cancels even a long triangulation. */
-export async function modelFor(area: Area, signal: AbortSignal): Promise<Model> {
+const cache = new ModelCache();
+
+/** A cache hit needs no waiting base or worker. */
+export function modelFor(area: Area, signal: AbortSignal): Model | Promise<Model> {
+  signal.throwIfAborted();
   const mobile = matchMedia("(pointer: coarse)").matches;
+  return cache.get(area, mobile) ?? buildModel(area, mobile, signal);
+}
+
+/** One worker per square: terminating it cancels even a long triangulation. */
+async function buildModel(area: Area, mobile: boolean, signal: AbortSignal): Promise<Model> {
   const maxTrees = mobile ? 1500 : 3500;
   let worker: Worker | undefined;
   try {
@@ -23,9 +32,14 @@ export async function modelFor(area: Area, signal: AbortSignal): Promise<Model> 
     const [data, terrain] = await Promise.all([downloadCity(area, signal), fetchTerrain(area, mobile ? 96 : 128, signal)]);
     const map = { ...data, terrain };
     signal.throwIfAborted();
+    const remember = (model: Model) => {
+      signal.throwIfAborted();
+      if (!data.missingLandmarks) cache.put(area, mobile, model);
+      return model;
+    };
     const fallback = async () => (await import("./prepare")).prepare(map, maxTrees, signal);
     const running = worker;
-    if (!running) return fallback();
+    if (!running) return remember(await fallback());
     const result = await new Promise<Model | undefined>((resolve, reject) => {
       cancel = () => reject(signal.reason);
       signal.addEventListener("abort", cancel);
@@ -35,7 +49,7 @@ export async function modelFor(area: Area, signal: AbortSignal): Promise<Model> 
       timer = setTimeout(() => resolve(undefined), 8000);
       running.postMessage({ map, maxTrees });
     });
-    return result ?? fallback();
+    return remember(result ?? await fallback());
   } finally {
     clearTimeout(timer);
     if (cancel) signal.removeEventListener("abort", cancel);
