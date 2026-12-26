@@ -1,6 +1,7 @@
 import { ModelCache } from "./model-cache";
 import type { Area } from "./area";
 import { fetchTerrain } from "./elevation";
+import { fetchHeights } from "./heights";
 import type { Model } from "./prepare";
 import { downloadCity } from "./source";
 
@@ -29,12 +30,14 @@ async function buildModel(area: Area, mobile: boolean, signal: AbortSignal): Pro
   let timer: ReturnType<typeof setTimeout> | undefined;
   let cancel: (() => void) | undefined;
   try {
-    const [data, terrain] = await Promise.all([downloadCity(area, signal), fetchTerrain(area, mobile ? 96 : 128, signal)]);
-    const map = { ...data, terrain };
+    const [data, terrain, heights] = await Promise.all([
+      downloadCity(area, signal), fetchTerrain(area, mobile ? 96 : 128, signal), fetchHeights(area, signal),
+    ]);
+    const map = { ...data, terrain, heights };
     signal.throwIfAborted();
     const remember = (model: Model) => {
       signal.throwIfAborted();
-      if (!data.missingLandmarks) cache.put(area, mobile, model);
+      if (!data.missingLandmarks && heights) cache.put(area, mobile, model);
       return model;
     };
     const fallback = async () => (await import("./prepare")).prepare(map, maxTrees, signal);

@@ -3,6 +3,7 @@ import type { Area } from "@/lib/city-maker/area";
 import { renderCard } from "@/lib/city-maker/card";
 import { tilePixels } from "@/lib/city-maker/card-ink";
 import { fetchTerrain } from "@/lib/city-maker/elevation";
+import { fetchHeights } from "@/lib/city-maker/heights";
 import { applyTerrain } from "@/lib/city-maker/prepare";
 import { parseCard } from "@/lib/city-maker/card-url";
 import { serverLandmarks, tileFile } from "@/lib/city-maker/landmark-files";
@@ -16,7 +17,7 @@ const TILES_MS = 5000;
 /** X does not wait much longer for a picture. */
 const PATIENCE_MS = 8000;
 
-type Card = { jpg: Buffer; flat: boolean };
+type Card = { jpg: Buffer; partial: boolean };
 const done = new Map<string, Card>();
 const working = new Map<string, Promise<Card>>();
 const queue: (() => void)[] = [];
@@ -37,12 +38,14 @@ async function draw(area: Area) {
   busy = true;
   try {
     // The race also covers what the signal does not reach.
-    const [city, terrain] = await Promise.all([
-      Promise.race([loadCity(area, AbortSignal.timeout(TILES_MS), serverLandmarks, tileFile), late(TILES_MS, "Map data")]),
-      fetchTerrain(area, 128, AbortSignal.timeout(3000), tilePixels).catch(() => undefined),
+    const heights = fetchHeights(area, AbortSignal.timeout(TILES_MS)).catch(() => undefined);
+    const [city, terrain, known] = await Promise.all([
+      Promise.race([loadCity(area, AbortSignal.timeout(TILES_MS), serverLandmarks, tileFile, heights), late(TILES_MS, "Map data")]),
+      fetchTerrain(area, 128, AbortSignal.timeout(TILES_MS), tilePixels).catch(() => undefined),
+      heights,
     ]);
     if (terrain) applyTerrain(city, terrain);
-    return { jpg: await renderCard(city, area), flat: !terrain };
+    return { jpg: await renderCard(city, area), partial: !terrain || !known };
   } finally {
     const next = queue.shift();
     if (next) next();
@@ -62,8 +65,8 @@ function card(file: string, area: Area): Promise<Card> {
   if (started) return started;
   const job = draw(area)
     .then((result) => {
-      // Retry elevation on a later visit instead of retaining a temporary outage for a month.
-      if (result.flat) return result;
+      // Retry the elevation and the heights on a later visit instead of retaining a temporary outage for a month.
+      if (result.partial) return result;
       done.set(file, result);
       if (done.size > KEPT) done.delete(done.keys().next().value!);
       return result;
@@ -80,12 +83,12 @@ export async function GET(request: Request, { params }: { params: Promise<{ file
     return new Response("Not found", { status: 404, headers: { "Cache-Control": "public, max-age=3600" } });
   }
   try {
-    const { jpg, flat } = await Promise.race([card(file, area), late(PATIENCE_MS, "The card")]);
+    const { jpg, partial } = await Promise.race([card(file, area), late(PATIENCE_MS, "The card")]);
     return new Response(new Uint8Array(jpg), {
       headers: {
         "Content-Type": "image/jpeg",
         "Content-Length": `${jpg.length}`,
-        "Cache-Control": flat ? "public, max-age=60" : "public, max-age=86400, s-maxage=2592000",
+        "Cache-Control": partial ? "public, max-age=60" : "public, max-age=86400, s-maxage=2592000",
         "X-Content-Type-Options": "nosniff",
       },
     });

@@ -1,4 +1,5 @@
 import type { Terrain } from "./elevation";
+import type { HeightTile } from "./heights";
 import { CITY_RESOURCES } from "@/lib/city-path";
 import { EXAMPLES, mercator, worldSide, type Area } from "./area";
 import { loadLandmarks, type LandmarkSource } from "./landmarks";
@@ -104,4 +105,4 @@ export async function downloadCity({ lat, lon, size }: Area, signal: AbortSignal
   const [tiles, sights] = await Promise.all([Promise.all(jobs), monuments]);
   return { lat, lon, size, cx, cy, metres, tiles, ...sights };
 }
-export type Download = Awaited<ReturnType<typeof downloadCity>> & { terrain?: Terrain };
+export type Download = Awaited<ReturnType<typeof downloadCity>> & { terrain?: Terrain; heights?: HeightTile[] };
