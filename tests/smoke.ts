@@ -28,7 +28,7 @@ try {
     assert.ok(nonce, `${path} has no nonce`);
     nonces.add(nonce);
     // A script without it would not run: the page would be dead.
-    const scripts = html.match(/<script\b[^>]*>/g) ?? [];
+    const scripts = html.match(/<script\b[^>]*>/gi) ?? [];
     assert.ok(scripts.length > 0 && scripts.every((tag) => tag.includes(`nonce="${nonce}"`)), `${path} has scripts without the nonce`);
     assert.ok(!html.includes("<script>alert"), "The name of a link is escaped");
   }
