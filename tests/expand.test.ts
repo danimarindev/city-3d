@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { gunzipSync } from "node:zlib";
 import { unpack } from "../src/lib/city-maker/landmarks";
-import { appender, candidates, freeId, generate, knownPlaces, type Candidate } from "../tools/landmarks/expand";
+import { appender, candidates, freeId, generate, knownPlaces, namesOf, type Candidate } from "../tools/landmarks/expand";
 import { packLines, packModels, packRows, takeOut } from "../tools/landmarks/packs";
 
 const place = { name: "Mercado", en: "Market", city: "Madrid", lat: 40, lon: -3, osm: "w123", q: "Q1" };
@@ -37,6 +37,10 @@ test("open spaces get a view only, and real building outlines produce packed geo
   const data: Candidate = { ...candidate, elements: [{ type: "way", id: 123, tags: { building: "yes", height: "18" }, geometry }] };
   assert.equal(generate(data), undefined);
   geometry.push(geometry[0]);
+  // Rows of windows are painted over 128.
+  const windows = (name: string) => unpack(new Uint8Array(gunzipSync(generate({ ...structuredClone(data), en: name, name })!.data)))[0].paint.some((c) => c > 127);
+  assert.ok(windows("Market") && windows("Schloss Market") && windows("Newcastle Market"));
+  assert.ok(!windows("Castelo de Leiria"));
   const market = generate(data)!;
   const [piece] = unpack(new Uint8Array(gunzipSync(market.data)));
   assert.equal(piece.paint.length, market.triangles);
@@ -86,4 +90,11 @@ test("the places of a country are read one by one, however long they are", () =>
   } finally {
     rmSync(folder, { recursive: true });
   }
+});
+
+test("a name that only says what the place is gives way to another one", () => {
+  assert.deepEqual(namesOf({ en: "Cathedral", name: "Catedral de Lübeck" }), { en: "Catedral de Lübeck", name: "Catedral de Lübeck" });
+  assert.deepEqual(namesOf({ en: "Louvre Museum", name: "Museo" }), { en: "Louvre Museum", name: "Louvre Museum" });
+  assert.deepEqual(namesOf({ en: "Louvre Museum", name: "Museo del Louvre" }), { en: "Louvre Museum", name: "Museo del Louvre" });
+  assert.equal(namesOf({ en: "church", name: "Iglesia" }), undefined);
 });

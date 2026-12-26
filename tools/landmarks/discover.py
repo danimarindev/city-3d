@@ -224,6 +224,9 @@ def discover(file):
                 pieces.append(element(shape, part_id, fields))
                 used.add(part_id)
         if space:
+            # Its parts have no building to say what they belong to.
+            for piece in pieces:
+                piece["tags"] = {**{k: tags[k] for k in ("historic", "religion") if k in tags}, **piece["tags"]}
             yield dict(entry, width=round(width), site=True, elements=pieces)
             continue
         # A well-known building can be searched for even if the map does not have enough detail for a model.

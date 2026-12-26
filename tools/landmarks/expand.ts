@@ -25,6 +25,18 @@ function validText(value: string) {
   return value.length <= 90 && /\p{L}/u.test(value) && !/[<>\p{C}\[\]`|]|https?:/iu.test(value);
 }
 
+/** Many are only known by their name. Palaces, such as a Schloss or a château, do have windows. */
+const FORTRESS = /(?<!\p{L})(?:castle|fort|fortress|citadel|castillo|alcazaba|fortaleza|ciudadela|castell|castelo|castello|rocca|citadelle|donjon|burg|burgruine|festung|kasteel|zamek|hrad|kale|kalesi|крепость)(?!\p{L})/iu;
+
+/** "Church" says what a place is and not which one, and a search for churches would find it first. */
+const KIND = /^(?:the |la |el |old |parish )?(?:abbey|basilica|bridge|building|castle|cathedral|chapel|church|city hall|fort|fortress|fountain|garden|lighthouse|manor|monastery|monument|mosque|museum|palace|park|ruins?|school|square|stadium|station|synagogue|temple|theat(?:re|er)|tower|town hall|windmill|abadía|ayuntamiento|basílica|capilla|castillo|catedral|convento|ermita|estación|estadio|fuente|iglesia|jardín|mezquita|monasterio|monumento|museo|palacio|parque|plaza|puente|ruinas|sinagoga|teatro|templo|torre)$/i;
+
+/** The names in English and Spanish, or nothing if the map has none that tells the place apart. */
+export function namesOf({ en, name }: Pick<Candidate, "en" | "name">) {
+  const own = [en, name].filter((text) => !KIND.test(text.trim()));
+  return own.length ? { en: own[0], name: own.at(-1)! } : undefined;
+}
+
 /** OSM and Wikidata IDs catch aliases. Older pins sometimes have only coordinates. */
 export function knownPlaces(places: Iterable<Spot>, sites: string[]) {
   const sources = new Set(sites), wikidata = new Set<string>(), names = new Set<string>();
@@ -74,6 +86,10 @@ function modelOf(candidate: Candidate) {
   if (!elements.length) return;
   // discover.py has already given the parts to this outline.
   if (!site) for (const e of elements) e.group = osm;
+  // Without this, a fortress gets the rows of windows of an office.
+  if (FORTRESS.test(`${candidate.en} ${candidate.name}`)) for (const { tags } of elements) {
+    if (!tags.building || /^(?:yes|castle|fort|tower)$/.test(tags.building)) tags.historic ??= "castle";
+  }
   const parts = fromMap({ ...candidate, n: 0 }, elements, site ? elements.map(idOf) : [osm]);
   if (!parts.length || parts.some(({ mask }) => mask.some((ring) => ring.length < 3))) return;
   const high = parts.reduce((most, { model }) => model.triangles.reduce((m, { at }) => Math.max(m, at[0][1], at[1][1], at[2][1]), most), 0);
@@ -182,8 +198,10 @@ export function expand(args: string[]) {
       let drawn = 0, viewed = 0, tried = 0;
       const out = appender(extract, stage);
       // The best known come first. The same extract adds nothing the second time.
-      for (const c of candidates(join(cache, `${extract}.jsonl`))) {
+      for (const found of candidates(join(cache, `${extract}.jsonl`))) {
         if (++tried > limit) break;
+        const own = namesOf(found), c = { ...found, ...own };
+        if (!own) continue;
         const { name, city, en, lat, lon, q, osm, score } = c;
         if (![name, city, en].every(validText) || !onMap(lat, lon) || !/^[nwr]\d+$/.test(osm) || seen.duplicate(c)) continue;
         const id = freeId(c, ids);
