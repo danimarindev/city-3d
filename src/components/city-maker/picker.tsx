@@ -4,9 +4,7 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import { X } from "lucide-react";
 import type { Map as LibreMap } from "maplibre-gl";
 import { useEffect, useRef, useState } from "react";
-import type { Area } from "@/lib/city-maker/area";
-
-const EARTH = 40075016.686;
+import { worldSide, type Area } from "@/lib/city-maker/area";
 
 /** A map with a fixed square in the middle: move the map until the square is on the right place. */
 export function Picker({ area, onPick, onClose }: {
@@ -42,7 +40,7 @@ export function Picker({ area, onPick, onClose }: {
         });
         view.touchZoomRotate.disableRotation();
         const measure = () => {
-          const metres = (EARTH * Math.cos((view.getCenter().lat * Math.PI) / 180)) / (512 * 2 ** view.getZoom());
+          const metres = worldSide(view.getCenter().lat) / (512 * 2 ** view.getZoom());
           square.current?.style.setProperty("--side", `${Math.max(8, start.size / metres)}px`);
         };
         view.on("move", measure);

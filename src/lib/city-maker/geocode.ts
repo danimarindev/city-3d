@@ -1,3 +1,4 @@
+import { onMap } from "./area";
 import { readIndex, type Landmark } from "./landmarks";
 import { fetchWithin } from "./request";
 import { landmarkBytes } from "./source";
@@ -7,7 +8,7 @@ export type Hit = { id: string; name: string; detail: string; lat: number; lon: 
 
 type Feature = {
   geometry: { coordinates: [number, number] };
-  properties: Record<"osm_type" | "type" | "name" | "city" | "district" | "county" | "state" | "country", string | undefined> & {
+  properties: Record<"osm_type" | "type" | "name" | "city" | "county" | "state" | "country", string | undefined> & {
     osm_id: number;
   };
 };
@@ -71,13 +72,13 @@ async function searchTowns(query: string, signal: AbortSignal): Promise<Hit[]> {
   const found = await ask(`api/?limit=6&lang=en&q=${encodeURIComponent(query)}`, 8000, signal);
   const seen = new Set<string>();
   return found.flatMap(({ geometry, properties: p }) => {
-    if (!p.name) return [];
+    const [lon, lat] = geometry.coordinates;
+    if (!p.name || !onMap(lat, lon)) return [];
     const detail = [...new Set([p.city, p.state, p.country])].filter((part) => part && part !== p.name).join(", ");
     // A city often comes twice: as a point and as its boundary.
     const key = `${p.name}|${detail}`;
     if (seen.has(key)) return [];
     seen.add(key);
-    const [lon, lat] = geometry.coordinates;
     return [{ id: `${p.osm_type}${p.osm_id}`, name: p.name, detail, lat, lon }];
   });
 }

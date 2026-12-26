@@ -1,7 +1,7 @@
 import { CITY_PATH } from "@/lib/city-path";
 import type { Metadata } from "next";
 import { CityMaker } from "@/components/city-maker/maker";
-import { areaQuery, coordinates, hasPlace, parseArea, type Area } from "@/lib/city-maker/area";
+import { areaQuery, coordinates, NOWHERE, readPlace, parseArea, type Area } from "@/lib/city-maker/area";
 import { cardPath } from "@/lib/city-maker/card-url";
 import { LOOK } from "@/lib/city-maker/looks";
 import { drawnBase } from "@/lib/city-maker/view";
@@ -11,12 +11,13 @@ type Props = { searchParams: Promise<Record<string, string | string[] | undefine
 async function read(searchParams: Props["searchParams"]) {
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(await searchParams)) if (typeof value === "string") params.set(key, value);
-  return { area: parseArea(params), shared: hasPlace(params) };
+  const place = readPlace(params);
+  return { area: parseArea(params, place), shared: !!place };
 }
 
 /** What the link shows, for whoever cannot see the picture. */
 function describe(area: Area) {
-  const place = area.name === "Somewhere" ? coordinates(area) : area.name;
+  const place = area.name === NOWHERE ? coordinates(area) : area.name;
   const across = area.size < 1000 ? `${area.size} m` : `${area.size / 1000} km`;
   const ending = { snow: ", in the snow", sunset: ", at sunset", night: ", at night", blueprint: ", as a blueprint", day: "" }[area.look];
   return `3D scale model of ${place} seen from above, ${across} across${ending}`;
@@ -25,7 +26,7 @@ function describe(area: Area) {
 function titleOf({ name, look }: Area) {
   if (look !== "snow") return `${name} in 3D`;
   // "In the snow" suits towns and monuments alike; "snowing in Eiffel Tower" does not.
-  return name === "Somewhere" ? "It's snowing somewhere" : `${name}, in the snow`;
+  return name === NOWHERE ? "It's snowing somewhere" : `${name}, in the snow`;
 }
 
 export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {

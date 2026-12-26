@@ -1,5 +1,5 @@
 import { CITY_RESOURCES } from "@/lib/city-path";
-import { LOOKS, SIZES, type Area } from "./area";
+import { LOOKS, onMap, SIZES, type Area } from "./area";
 
 /** Raise it when the drawing changes: X and Cloudflare keep the old pictures by their address. */
 const VERSION = 3;
@@ -59,6 +59,6 @@ export function parseCard(file: string): Area | undefined {
   const size = SIZES.find((s) => `${s}` === side), look = LOOKS.find((l) => l === style);
   if (!size || !look || rest.length !== 1) return;
   const area: Area = { name: rest[0], lat: Number(lat), lon: Number(lon), size, look };
-  if (!(Math.abs(area.lat) <= 85 && Math.abs(area.lon) <= 180)) return;
+  if (!onMap(area.lat, area.lon)) return;
   return cardFile(area) === file ? area : undefined;
 }

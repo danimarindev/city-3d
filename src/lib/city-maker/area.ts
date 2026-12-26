@@ -40,12 +40,13 @@ export const NOWHERE = "Somewhere";
 export const sameSquare = (a: Area, b: Area) =>
   a.size === b.size && a.lat.toFixed(5) === b.lat.toFixed(5) && a.lon.toFixed(5) === b.lon.toFixed(5);
 
-/** Whether a link points at a place that the map has. */
-export function hasPlace(params: URLSearchParams) {
+// Web Mercator ends at atan(sinh(π)), rounded to the five decimals used in links.
+export const onMap = (lat: number, lon: number) => Math.abs(lat) <= 85.05113 && Math.abs(lon) <= 180;
+
+export function readPlace(params: URLSearchParams) {
   const at = params.get("at")?.split(",") ?? [];
   const [lat, lon] = at.map((v) => (v.trim() ? Number(v) : NaN));
-  // Web Mercator, and so the map tiles, stop short of the poles.
-  return at.length === 2 && Math.abs(lat) <= 85 && Math.abs(lon) <= 180;
+  if (at.length === 2 && onMap(lat, lon)) return { lat, lon };
 }
 
 const EARTH = 40075016.686;
@@ -64,23 +65,13 @@ export function project(centre: Place, place: Place): [number, number] {
   const across = x - cx - Math.round(x - cx);
   return [across * side, (y - cy) * side];
 }
-/** The way back: from metres in the model to a place. */
-export function unproject(centre: Place, [x, y]: [number, number]): Place {
-  const [cx, cy] = mercator(centre), side = worldSide(centre.lat);
-  const across = cx + x / side;
-  return {
-    lat: (Math.atan(Math.sinh(Math.PI * (1 - 2 * (cy + y / side)))) * 180) / Math.PI,
-    lon: (across - Math.floor(across)) * 360 - 180,
-  };
-}
 
-export function parseArea(params: URLSearchParams): Area {
-  const [lat, lon] = params.get("at")?.split(",").map(Number) ?? [];
+export function parseArea(params: URLSearchParams, place = readPlace(params)): Area {
   const size = Number(params.get("size"));
   const look = params.get("look") as LookId;
   return {
-    ...(hasPlace(params) ? { name: (params.get("q") ?? "").trim().slice(0, 60) || NOWHERE, lat, lon } : EXAMPLES[0]),
-    size: SIZES.find((s) => s === size) ?? (hasPlace(params) ? USUAL : START.size),
+    ...(place ? { name: (params.get("q") ?? "").trim().slice(0, 60) || NOWHERE, ...place } : EXAMPLES[0]),
+    size: SIZES.find((s) => s === size) ?? (place ? USUAL : START.size),
     look: LOOKS.includes(look) ? look : START.look,
   };
 }
