@@ -1,4 +1,4 @@
-/* ------------------------------------------------------------ base
+/* ------------------------------------------------------------ base */
 *, ::before, ::after { box-sizing: border-box; margin: 0; padding: 0; border: 0 solid }
 :root {
   --water: #4ab0ff;
