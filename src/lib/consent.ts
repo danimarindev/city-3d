@@ -6,38 +6,30 @@ export type Consent = "granted" | "denied";
 /** `pending` only exists on the server, before the browser can be read. */
 export type ConsentState = Consent | "pending" | null;
 
-function isConsent(value: string | null): value is Consent {
-  return value === "granted" || value === "denied";
-}
-
-/** Browsers that block site data throw on any use of localStorage: the choice then lasts for the page. */
-const unsaved = new Map<string, string>();
-
-export function readStored(key: string): string | null {
-  try {
-    return unsaved.get(key) ?? window.localStorage.getItem(key);
-  } catch {
-    return unsaved.get(key) ?? null;
-  }
-}
-
-export function store(key: string, value: string | null) {
-  unsaved.delete(key);
-  try {
-    if (value === null) window.localStorage.removeItem(key);
-    else window.localStorage.setItem(key, value);
-  } catch {
-    if (value !== null) unsaved.set(key, value);
-    // A full storage can still forget: an old "yes" must not come back after a "no".
-    try {
-      window.localStorage.removeItem(key);
-    } catch {}
-  }
-}
+// Keep the choice for this page when the browser blocks storage.
+let unsaved: Consent | undefined;
 
 export function getConsentSnapshot(): ConsentState {
-  const stored = readStored(CONSENT_KEY);
-  return isConsent(stored) ? stored : null;
+  if (unsaved) return unsaved;
+  try {
+    const value = window.localStorage.getItem(CONSENT_KEY);
+    return value === "granted" || value === "denied" ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+function store(next: Consent) {
+  try {
+    window.localStorage.setItem(CONSENT_KEY, next);
+    unsaved = undefined;
+  } catch {
+    unsaved = next;
+    // A full store may still allow us to remove a previous grant.
+    try {
+      window.localStorage.removeItem(CONSENT_KEY);
+    } catch {}
+  }
 }
 
 export function getConsentServerSnapshot(): ConsentState {
@@ -72,7 +64,7 @@ function clearAnalyticsCookies() {
 
 export function setConsent(next: Consent) {
   const wasGranted = getConsentSnapshot() === "granted";
-  store(CONSENT_KEY, next);
+  store(next);
   window.dispatchEvent(new Event(CONSENT_EVENT));
   if (next === "denied") {
     clearAnalyticsCookies();
