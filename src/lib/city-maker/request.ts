@@ -10,8 +10,9 @@ export const MAX_BYTES = 16 * 1024 * 1024;
 /**
  * Downloads a file, giving up when nothing arrives for `wait` milliseconds. In-app browsers can
  * leave a request hanging for ever, but a big file on a slow phone must be let to finish.
+ * `piece`: only these bytes of the file.
  */
-export async function fetchWithin(url: string, wait: number, signal?: AbortSignal): Promise<Uint8Array<ArrayBuffer>> {
+export async function fetchWithin(url: string, wait: number, signal?: AbortSignal, piece?: [offset: number, length: number]): Promise<Uint8Array<ArrayBuffer>> {
   signal?.throwIfAborted();
   const control = new AbortController();
   const stop = () => control.abort(signal?.reason);
@@ -23,8 +24,13 @@ export async function fetchWithin(url: string, wait: number, signal?: AbortSigna
   };
   try {
     rearm();
-    const res = await fetch(url, { signal: control.signal });
+    const res = await fetch(url, { signal: control.signal, ...(piece && { headers: { Range: `bytes=${piece[0]}-${piece[0] + piece[1] - 1}` } }) });
     if (!res.ok) throw new ResponseError(res.url, res.status);
+    if (piece && res.status !== 206) {
+      const error = new Error(`${url} does not answer in pieces`);
+      control.abort(error);
+      throw error;
+    }
     if (!res.body) return new Uint8Array(await res.arrayBuffer());
     const parts: Uint8Array[] = [];
     let size = 0;
