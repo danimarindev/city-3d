@@ -1,10 +1,17 @@
-import { onMap, project } from "./area";
-import { readIndex, type Landmark } from "./landmarks";
+import { mercator, onMap, project, worldSide } from "./area";
+import { fromRows, type Landmark } from "./landmarks";
 import { fetchWithin } from "./request";
-import { landmarkBytes } from "./source";
+import { CITY_RESOURCES } from "@/lib/city-path";
+import { plain, matchLandmarks } from "./landmark-search";
 
 /** Place search by Photon (komoot), on OpenStreetMap data. Meant for typing, unlike Nominatim. */
-export type Hit = { id: string; name: string; detail: string; lat: number; lon: number; /** For monuments, the side of the square that suits them. */ size?: number };
+export type Hit = {
+  id: string; name: string; detail: string; lat: number; lon: number;
+  /** Side of the square in metres, when the place has a preferred view. */
+  size?: number;
+  /** Catalogued places either have a dedicated model or use the ordinary city scene. */
+  model?: boolean;
+};
 
 type Feature = {
   geometry: { coordinates: [number, number] };
@@ -18,60 +25,60 @@ async function ask(path: string, wait: number, signal?: AbortSignal): Promise<Fe
   return JSON.parse(new TextDecoder().decode(bytes)).features;
 }
 
-/** Letters that are not a plain one with a mark. */
-const LETTERS: Record<string, string> = { ı: "i", ø: "o", ł: "l", đ: "d", ð: "d", ß: "ss", æ: "ae", œ: "oe", þ: "th", ħ: "h" };
-const plain = (text: string) =>
-  text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[ıøłđðßæœþħ]/g, (c) => LETTERS[c]);
-
-const SMALL = new Set(["the", "of", "in", "at", "and", "la", "el", "los", "las", "le", "les", "de", "del", "en", "y"]);
-/** The words that count. The last one stays as it is, because it may be half written. */
-function wordsOf(text: string) {
-  const words = plain(text).replace(/['’‘`´ʻʼ]/g, "").split(/[^\p{L}\p{N}]+/u).filter(Boolean);
-  return words.flatMap((w, i) => (i === words.length - 1 ? [w] : SMALL.has(w) ? [] : [w === "st" ? "saint" : w]));
-}
-
 /** Whether two places are closer than some kilometres. */
 function near(a: Pick<Hit, "lat" | "lon">, b: Pick<Hit, "lat" | "lon">, km: number) {
   const [x, y] = project(a, b);
   return Math.hypot(x, y) < km * 1000;
 }
 
-let monuments: Promise<Landmark[]> | undefined;
-function allMonuments() {
-  monuments ??= readIndex(landmarkBytes, new AbortController().signal).catch(() => {
-    monuments = undefined;
+/** The landmarks of the catalogue that have to do with a query. */
+const results = new Map<string, Landmark[]>();
+async function lookup(query: string, signal: AbortSignal) {
+  const cached = results.get(query);
+  if (cached) return cached;
+  try {
+    const bytes = await fetchWithin(`${CITY_RESOURCES}/places?q=${encodeURIComponent(query)}`, 3500, signal);
+    const list = fromRows(JSON.parse(new TextDecoder().decode(bytes)));
+    results.set(query, list);
+    if (results.size > KEPT) results.delete(results.keys().next().value!);
+    return list;
+  } catch {
+    signal.throwIfAborted();
     return [];
-  });
-  return monuments;
-}
-
-/** The monuments of the list by their English or Spanish name, those that begin like the query first. */
-function matchMonuments(all: Landmark[], query: string): Landmark[] {
-  const words = wordsOf(query), whole = words.join(" ");
-  if (!words.length) return [];
-  return all
-    .flatMap((l) => {
-      const names = [wordsOf(l.name), wordsOf(l.spanish)], own = names.flat(), known = [...own, ...wordsOf(l.city)];
-      // A city alone means the city, not its monuments.
-      if (!words.some((w) => own.some((o) => o.startsWith(w)))) return [];
-      if (!words.every((w) => known.some((k) => k.startsWith(w)))) return [];
-      return [{ l, rank: (names.some((n) => n.join(" ").startsWith(whole)) ? 0 : 2) + (l.drawn ? 0 : 1) }];
-    })
-    .sort((a, b) => a.rank - b.rank)
-    .slice(0, 4)
-    .map(({ l }) => l);
+  }
 }
 
 /**
  * A city of the list, for when the search does not know its Spanish name: "Nueva York" only gives villages.
- * It is centred on the monument with the least distance to the others, and needs three of them to be sure of the place.
+ * It is centred on the landmark with the least distance to the others, and needs three of them to be sure of the place.
  */
 function cityOf(sights: Landmark[]): Hit | undefined {
-  const around = (l: Landmark) => sights.filter((o) => near(l, o, 30));
-  const far = (l: Landmark) => around(l).reduce((sum, o) => sum + Math.hypot(...project(l, o)), 0);
-  const [middle] = sights.filter((l) => around(l).length > 2)
-    .sort((a, b) => around(b).length - around(a).length || far(a) - far(b));
+  // Large cities can have hundreds of landmarks. Project each once and
+  // score each possible centre once, outside the sort comparator.
+  if (sights.length < 3) return;
+  const points = sights.map(mercator);
+  const [best] = sights.map((place, i) => {
+    const [x, y] = points[i], scale = worldSide(place.lat);
+    let count = 0, distance = 0;
+    for (const [u, v] of points) {
+      const dx = u - x;
+      const metres = Math.hypot(dx - Math.round(dx), v - y) * scale;
+      if (metres < 30000) {
+        count++;
+        distance += metres;
+      }
+    }
+    return { place, count, distance };
+  }).sort((a, b) => b.count - a.count || a.distance - b.distance);
+  const middle = best.count > 2 ? best.place : undefined;
   return middle && { id: `city-${middle.id}`, name: middle.city, detail: "City", lat: middle.lat, lon: middle.lon };
+}
+
+/** Mix dedicated models with places best seen as part of the surrounding city. */
+function cityHighlights(sights: Landmark[], home: Hit) {
+  const close = sights.filter((l) => near(home, l, 30));
+  const models = close.filter((l) => l.drawn), places = close.filter((l) => !l.drawn);
+  return [...models.slice(0, 2), ...places.slice(0, 2), ...models.slice(2), ...places.slice(2)].slice(0, 4);
 }
 
 export async function searchPlaces(query: string, signal: AbortSignal): Promise<Hit[]> {
@@ -81,29 +88,34 @@ export async function searchPlaces(query: string, signal: AbortSignal): Promise<
   signal.addEventListener("abort", stop);
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
-    const all = allMonuments();
-    const local = all.then((list) => matchMonuments(list, query));
+    const all = lookup(query, signal);
+    const local = all.then((list) => matchLandmarks(list, query));
     const same = (name: string) => plain(name) === plain(query);
     // The list has the cities in Spanish: "Londres" is London before the villages that have that name.
     const namesakes = all.then((list) => list.filter((l) => same(l.city)));
+    const fallback = namesakes.then((list) => cityOf(list));
     const places = searchTowns(query, control.signal).catch(async (error) => {
-      if ((await local).length || cityOf(await namesakes)) return [];
+      if ((await local).length || await fallback) return [];
       throw error;
     });
-    const known = await local, sights = await namesakes, city = cityOf(sights);
+    const matches = await local, sights = await namesakes, city = await fallback;
     // With a landmark in hand there is no need to wait for a search that is down. A slow phone still
     // needs its time: without the towns, "Girona" would only offer the cathedral.
-    if (known.length || city) timer = setTimeout(stop, 2500);
+    if (matches.length || city) timer = setTimeout(stop, 2500);
     const found = await places;
     signal.throwIfAborted();
     const home: Town | undefined = found.find((p) => p.type === "city" && sights.some((l) => near(p, l, 30))) ?? city;
+    // A verified city can suggest places whose names do not contain the query.
+    // Keep an exact landmark match first even when it shares a name with a city.
+    const exact = matches[0] && (same(matches[0].name) || same(matches[0].spanish));
+    const known = home && !exact ? cityHighlights(sights, home) : matches;
     const rest = (home ? [home, ...found.filter((p) => p !== home)] : found)
-      // The map also has the monuments of the list.
+      // The map also has the landmarks of the list.
       .filter((p) => !known.some((l) => [l.name, l.spanish].some((n) => plain(n) === plain(p.name)) && near(p, l, 1)));
-    // A town called like the query goes before a monument that only begins like it.
+    // A town called like the query goes before a landmark that only begins like it.
     const first = rest[0], town = first && (first === home || (same(first.name) && first.type !== "house" && first.type !== "street"));
-    const ahead = town && !(known[0] && (same(known[0].name) || same(known[0].spanish))) ? 1 : 0;
-    const hits = known.map((l): Hit => ({ id: l.id, name: l.name, detail: "Landmark", lat: l.lat, lon: l.lon, size: l.size }));
+    const ahead = town && !exact ? 1 : 0;
+    const hits = known.map((l): Hit => ({ id: l.id, name: l.name, detail: l.city, model: l.drawn, lat: l.lat, lon: l.lon, size: l.size }));
     return [...rest.slice(0, ahead).map(toHit), ...hits, ...rest.slice(ahead).map(toHit)].slice(0, 7);
   } finally {
     clearTimeout(timer);

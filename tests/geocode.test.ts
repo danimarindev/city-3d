@@ -10,16 +10,17 @@ const index = [["eiffel-tower", "Eiffel Tower", "Torre Eiffel", "Paris", 48.8582
   ["notre-dame-de-paris", "Notre-Dame de Paris", "Catedral de Notre-Dame", "Paris", 48.853, 2.3499, 400, 1],
   ["sagrada-familia", "Sagrada Família", "Sagrada Familia", "Barcelona", 41.4036, 2.1744, 400, 1],
   ["st-patrick-s-cathedral", "St. Patrick's Cathedral", "Catedral de San Patricio", "Nueva York", 40.7585, -73.976, 400, 1],
-  ["times-square", "Times Square", "Times Square", "Nueva York", 40.7575, -73.9858, 600, 1],
+  ["times-square", "Times Square", "Times Square", "Nueva York", 40.7575, -73.9858, 600, 0],
   ["brooklyn-bridge", "Brooklyn Bridge", "Puente de Brooklyn", "Nueva York", 40.7059, -73.9966, 1000, 1],
   ["tower-of-pisa", "Leaning Tower of Pisa", "Torre de Pisa", "Pisa", 43.723, 10.3966, 250, 1],
   ["anitkabir", "Anıtkabir", "Anıtkabir", "Ankara", 39.925, 32.8369, 600, 1],
+  ["times-square-tower", "Times Square Tower", "Torre de Times Square", "Nueva York", 40.7575, -73.9858, 400, 1],
   ["roman-forum", "Roman Forum", "Foro Romano", "Roma", 41.8925, 12.4853, 600, 1],
 ];
 /** The search service and the list of monuments of the site. */
 const answers = (features: unknown[] | undefined, asked: string[] = []) => (url: string) => {
   asked.push(url);
-  if (url.endsWith("/landmarks/index.json")) return Response.json(index);
+  if (url.startsWith("/city/projects/places?q=")) return Response.json(index);
   return features ? Response.json({ features }) : new Response(null, { status: 503 });
 };
 const search = (query: string) => searchPlaces(query, new AbortController().signal);
@@ -95,7 +96,7 @@ test("a landmark by its exact Spanish name goes first and is not repeated", asyn
     feature(-100, 25, { name: "Torre de Pisa", type: "house", country: "Mexico" }),
     feature(10.3966, 43.7231, { name: "Leaning Tower of Pisa", type: "house", country: "Italy" }),
   ]), () => search("torre de pisa"));
-  assert.deepEqual(hits.map((h) => [h.name, h.detail]), [["Leaning Tower of Pisa", "Landmark"], ["Torre de Pisa", "Mexico"]]);
+  assert.deepEqual(hits.map((h) => [h.name, h.detail]), [["Leaning Tower of Pisa", "Pisa"], ["Torre de Pisa", "Mexico"]]);
 });
 
 test("a repeated search is not asked again, but a failed one is", async () => {
@@ -109,4 +110,22 @@ test("a point without an answer has no name instead of an error", async () => {
   assert.equal(await withFetch(answers([feature(0, 0, { type: "city", name: "Vic", city: "Other" })]), () => nameAt(41.9, 2.2)), "Vic");
   assert.equal(await withFetch(answers([]), () => nameAt(0, 0)), undefined);
   assert.equal(await withFetch(() => new Response("<html>"), () => nameAt(0, 0)), undefined);
+});
+
+test("a confirmed city offers both dedicated models and map locations without repeating nearby results", async () => {
+  const hits = await withFetch(answers([
+    feature(-74, 40.71, { name: "New York", type: "city" }),
+    feature(-73.9858, 40.7575, { name: "Times Square", type: "district" }),
+    feature(-87, 14.8, { name: "Nueva York", type: "district" }),
+  ]), () => search("Nueva York"));
+  assert.deepEqual(hits.map((h) => h.name), [
+    "New York", "St. Patrick's Cathedral", "Brooklyn Bridge", "Times Square", "Times Square Tower", "Nueva York",
+  ]);
+  assert.equal(hits[1].model, true);
+  assert.deepEqual([hits[3].model, hits[3].detail, hits[3].size], [false, "Nueva York", 600]);
+});
+
+test("an exact place without a model beats a longer name even offline", async () => {
+  const hits = await withFetch(answers(undefined), () => search("Times Square"));
+  assert.deepEqual(hits.map((h) => h.id), ["times-square", "times-square-tower"]);
 });

@@ -2,10 +2,11 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { EXAMPLES } from "../src/lib/city-maker/area";
 import { buildingMesh } from "../src/lib/city-maker/buildings";
-import { landmarkFile, tileFile } from "../src/lib/city-maker/landmark-files";
+import { tileFile } from "../src/lib/city-maker/landmark-files";
 import { mesher } from "../src/lib/city-maker/mesh";
 import { loadCity } from "../src/lib/city-maker/tiles";
 import { wallsOf } from "../src/lib/city-maker/walls";
+import { diskLandmarks } from "./disk-landmarks";
 
 type Mesh = ReturnType<typeof buildingMesh>;
 
@@ -40,7 +41,7 @@ function flicker(mesh: Mesh) {
 
 test("no two walls of New York share a plane, which made its towers flicker", async () => {
   const spot = EXAMPLES.find(({ name }) => name === "New York")!;
-  const city = await loadCity({ ...spot, look: "sunset" }, new AbortController().signal, landmarkFile, tileFile);
+  const city = await loadCity({ ...spot, look: "sunset" }, new AbortController().signal, diskLandmarks, tileFile);
   assert.ok(city.blocks.length > 1000);
   assert.ok(flicker(buildingMesh(city)) < 1);
 });
