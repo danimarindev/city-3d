@@ -51,3 +51,46 @@ export const near = ([x, z]: P2, r: P2[], reach: number) => {
   }
   return within;
 };
+
+/** Roof of four slopes over a building that is nearly a rectangle. */
+export function hip(m: Model, r: P2[], y: number, pitch = 0.27, over = 0.4) {
+  const b = box(r), turned = b.d > b.w, w = Math.max(b.w, b.d) + over * 2, d = Math.min(b.w, b.d) + over * 2;
+  m.at(b.x, y, b.z, () => m.gable(0, 0, 0, w, d, d * pitch, d / 2 - 0.01), b.turn + (turned ? Math.PI / 2 : 0));
+}
+/** The same for any outline: slopes along the walls and a flat top. */
+export function eaves(m: Model, r: P2[], y: number, wide = 1.6, over = 0.4) {
+  m.loft([{ ring: inset(r, -over), y }, { ring: inset(r, wide), y: y + wide * 0.5 }]);
+}
+/** A flat arch or door on a wall: see `on`. */
+export function door(m: Model, x: number, w: number, h: number, color = "#4d372b", y = 0) {
+  const r = w / 2, spring = h - r;
+  m.color(color).quad([x - r, y, 0.06], [x + r, y, 0.06], [x + r, y + spring, 0.06], [x - r, y + spring, 0.06]);
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI, b = ((i + 1) / 6) * Math.PI;
+    m.tri([x, y + spring, 0.06], [x + Math.cos(a) * r, y + spring + Math.sin(a) * r, 0.06], [x + Math.cos(b) * r, y + spring + Math.sin(b) * r, 0.06]);
+  }
+}
+/** A row of small windows on every long wall. */
+export function windows(m: Model, r: P2[], y: number, every = 4, w = 0.8, h = 1.4) {
+  for (const side of sides(r)) on(m, side, y, (l) => {
+    const n = l < 3.5 ? 0 : Math.max(1, Math.floor(l / every));
+    m.color("glass");
+    for (let i = 0; i < n; i++) { const x = ((i + 0.5) / n - 0.5) * l; m.quad([x - w / 2, 0, 0.05], [x + w / 2, 0, 0.05], [x + w / 2, h, 0.05], [x - w / 2, h, 0.05]); }
+  });
+}
+/** Walls that follow the ground, for a `long` piece: short stretches, each a little into it. `merlons` is the distance between them. */
+export function rampart(m: Model, lines: [P2, P2][], h: number, { skip, merlons = 0, thick = 1.8, step = 8 }: { skip?: (p: P2) => boolean; merlons?: number; thick?: number; step?: number } = {}) {
+  for (const [a, b] of lines) {
+    const n = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / step));
+    for (let i = 0; i < n; i++) {
+      const at = (t: number): P2 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+      if (skip?.(at((i + 0.5) / n))) continue;
+      on(m, [at(i / n), at((i + 1) / n)], 0, (l) => {
+        block(m, 0, -3, -thick / 2, l + 0.3, h + 3, thick);
+        if (!merlons) return;
+        const k = Math.max(1, Math.round(l / merlons));
+        for (let j = 0; j < k; j++) block(m, ((j + 0.5) / k - 0.5) * l, h, -0.35, 1.4, 1.1, 0.7);
+      });
+    }
+  }
+}

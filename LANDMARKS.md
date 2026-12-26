@@ -6,8 +6,8 @@ City 3D knows 1041 landmarks. They get their shape in one of three ways:
 
 | Shape | Landmarks |
 | --- | --- |
-| [Modelled by us](#modelled-by-us) | 54 |
-| [Built from map data](#built-from-map-data) | 776 |
+| [Modelled by us](#modelled-by-us) | 58 |
+| [Built from map data](#built-from-map-data) | 772 |
 | [Search only](#search-only) | 211 |
 
 To add or improve one, follow the [landmark guide](tools/landmarks/README.md).
@@ -51,12 +51,15 @@ Some of the most famous landmarks. The code in [`tools/landmarks/models`](tools/
 | Neuschwanstein Castle | Castillo de Neuschwanstein | Baviera | `neuschwanstein-castle` |
 | Obelisco de Buenos Aires | Obelisco | Buenos Aires | `obelisco-de-buenos-aires` |
 | Parthenon | Partenón | Atenas | `parthenon` |
+| Persepolis | Persépolis | Shiraz | `persepolis` |
 | Petra Treasury | El Tesoro | Petra | `petra-treasury` |
 | Porxada | La Porxada | Granollers | `porxada` |
 | Potala Palace | Palacio de Potala | Lhasa | `potala-palace` |
 | Prambanan | Prambanan | Java | `prambanan` |
+| Prophet's Mosque | Mezquita del Profeta | Medina | `prophet-s-mosque` |
 | Pyramid of Khafre | Pirámide de Kefrén | Guiza | `pyramid-of-khafre` |
 | Pyramid of Menkaure | Pirámide de Micerino | Guiza | `pyramid-of-menkaure` |
+| Red Fort | Fuerte Rojo | Delhi | `red-fort` |
 | Santiago Bernabéu Stadium | Estadio Santiago Bernabéu | Madrid | `santiago-bernabeu-stadium` |
 | Space Needle | Space Needle | Seattle | `space-needle` |
 | St. Basil's Cathedral | Catedral de San Basilio | Moscú | `st-basil-s-cathedral` |
@@ -69,6 +72,7 @@ Some of the most famous landmarks. The code in [`tools/landmarks/models`](tools/
 | Taj Mahal | Taj Mahal | Agra | `taj-mahal` |
 | The Great Sphinx | Gran Esfinge | Guiza | `the-great-sphinx` |
 | The Motherland Calls | La Madre Patria llama | Volgogrado | `the-motherland-calls` |
+| Topkapı Palace | Palacio de Topkapi | Estambul | `topkap-palace` |
 | Tower Bridge | Puente de la Torre | Londres | `tower-bridge` |
 | Washington Monument | Monumento a Washington | Washington D. C. | `washington-monument` |
 | Wembley Stadium | Estadio de Wembley | Londres | `wembley-stadium` |
@@ -603,7 +607,6 @@ Prebuilt from the building outlines and parts in OpenStreetMap, some of them obt
 | Peleș Castle | Castillo de Peleș | Sinaia | `peles-castle` |
 | Pena Palace | Palacio da Pena | Sintra | `pena-palace` |
 | Pergamon Museum | Puerta de Ishtar (Museo de Pérgamo) | Berlín | `pergamon-museum` |
-| Persepolis | Persépolis | Shiraz | `persepolis` |
 | Peter and Paul Fortress | Fortaleza de Pedro y Pablo | San Petersburgo | `peter-and-paul-fortress` |
 | Peterhof Grand Palace | Palacio de Peterhof | Peterhof | `peterhof-grand-palace` |
 | Petit Palais | Petit Palais | París | `petit-palais` |
@@ -620,7 +623,6 @@ Prebuilt from the building outlines and parts in OpenStreetMap, some of them obt
 | Prague Castle | Castillo de Praga | Praga | `prague-castle` |
 | Preah Vihear Temple | Templo de Preah Vihear | Preah Vihear | `preah-vihear-temple` |
 | Predjama Castle | Castillo de Predjama | Postojna | `predjama-castle` |
-| Prophet's Mosque | Mezquita del Profeta | Medina | `prophet-s-mosque` |
 | Puebla Cathedral | Catedral de Puebla | Puebla | `puebla-cathedral` |
 | Puerta de Alcalá | Puerta de Alcalá | Madrid | `puerta-de-alcala` |
 | Pula Arena | Anfiteatro de Pula | Pula | `pula-arena` |
@@ -634,7 +636,6 @@ Prebuilt from the building outlines and parts in OpenStreetMap, some of them obt
 | Quinta da Regaleira | Quinta da Regaleira | Sintra | `quinta-da-regaleira` |
 | Qutb Minar | Qutb Minar | Delhi | `qutb-minar` |
 | Reales Alcázares | Real Alcázar | Sevilla | `reales-alcazares` |
-| Red Fort | Fuerte Rojo | Delhi | `red-fort` |
 | Red Pyramid | Pirámide Roja | Dahshur | `red-pyramid` |
 | Red Square | Plaza Roja | Moscú | `red-square` |
 | Registan | Plaza de Registán | Samarcanda | `registan` |
@@ -787,7 +788,6 @@ Prebuilt from the building outlines and parts in OpenStreetMap, some of them obt
 | Tomb of Askia | Tumba de Askia | Gao | `tomb-of-askia` |
 | Tomb of Cyrus the Great | Tumba de Ciro | Pasargada | `tomb-of-cyrus-the-great` |
 | Toompea Castle | Castillo de Toompea | Tallin | `toompea-castle` |
-| Topkapı Palace | Palacio de Topkapi | Estambul | `topkap-palace` |
 | Torre del Oro | Torre del Oro | Sevilla | `torre-del-oro` |
 | Torre del Reloj, Cúcuta | Torre del Reloj | Cartagena de Indias | `torre-del-reloj-cucuta` |
 | Torre Latinoamericana | Torre Latinoamericana | Ciudad de México | `torre-latinoamericana` |
