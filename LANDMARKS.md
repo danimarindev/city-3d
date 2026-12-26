@@ -6,8 +6,8 @@ City 3D knows 1041 landmarks. They get their shape in one of three ways:
 
 | Shape | Landmarks |
 | --- | --- |
-| [Modelled by us](#modelled-by-us) | 49 |
-| [Built from map data](#built-from-map-data) | 781 |
+| [Modelled by us](#modelled-by-us) | 50 |
+| [Built from map data](#built-from-map-data) | 780 |
 | [Search only](#search-only) | 211 |
 
 To add or improve one, follow the [landmark guide](tools/landmarks/README.md).
@@ -20,6 +20,7 @@ Some of the most famous landmarks. The code in [`tools/landmarks/models`](tools/
 | --- | --- | --- | --- |
 | 25 de Abril Bridge | Puente 25 de Abril | Lisboa | `25-de-abril-bridge` |
 | Ahu Tongariki | Moáis | Isla de Pascua | `ahu-tongariki` |
+| Alhambra | Alhambra | Granada | `alhambra` |
 | Angel of Independence | Ángel de la Independencia | Ciudad de México | `angel-of-independence` |
 | Angkor Wat | Angkor Wat | Siem Reap | `angkor-wat` |
 | Aqueduct of Segovia | Acueducto de Segovia | Segovia | `aqueduct-of-segovia` |
@@ -96,7 +97,6 @@ Prebuilt from the building outlines and parts in OpenStreetMap, some of them obt
 | Alcobaça Monastery | Monasterio de Alcobaça | Alcobaça | `alcobaca-monastery` |
 | Alexander Nevsky Cathedral | Catedral Alejandro Nevski | Sofía | `alexander-nevsky-cathedral` |
 | Alexander Nevsky Cathedral | Catedral Alejandro Nevski de Tallin | Tallin | `alexander-nevsky-cathedral-tallin` |
-| Alhambra | Alhambra | Granada | `alhambra` |
 | Allianz Arena | Allianz Arena | Múnich | `allianz-arena` |
 | Almudena Cathedral | Catedral de la Almudena | Madrid | `almudena-cathedral` |
 | Altare della Patria | Altar de la Patria | Roma | `altare-della-patria` |

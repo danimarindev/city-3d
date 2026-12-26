@@ -180,7 +180,7 @@ const rows: Row[] = [];
 let bytes = 0, most = 0;
 for (const [id, place] of ids) {
   const it = made.get(id);
-  const saved = save(id, place, it ? [build(id, it)] : fromMap(place), it, out);
+  const saved = save(id, place, it ? build(id, it) : fromMap(place), it, out);
   rows.push(saved.row);
   bytes += saved.bytes;
   most = Math.max(most, saved.bytes);

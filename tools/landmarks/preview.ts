@@ -12,10 +12,10 @@ const SIDE = 1400, light = new Vector3(-0.65, 0.75, 0.55).normalize();
 const views = [["from the south-east, as the page", 147, 32], ["from the south", 180, 6], ["from the west", 270, 14], ["from above", 180, 80]] as const;
 
 export async function preview(id: string, out: string, zoom = 1) {
-  const part = build(id, await loadModel(id)), m = part.model;
-  const { data, triangles } = pack([part]);
+  const parts = build(id, await loadModel(id)), faces = parts.flatMap((p) => p.model.triangles);
+  const { data, triangles } = pack(parts);
 
-  const all = m.triangles.flatMap((t) => t.at);
+  const all = faces.flatMap((t) => t.at);
   const min = [0, 1, 2].map((i) => all.reduce((a, p) => Math.min(a, p[i]), Infinity)), max = [0, 1, 2].map((i) => all.reduce((a, p) => Math.max(a, p[i]), -Infinity));
   const middle = new Vector3(...min.map((v, i) => (v + max[i]) / 2)), reach = Math.hypot(...max.map((v, i) => v - min[i])) / 2;
   console.log(`${triangles} triangles, ${(data.length / 1024).toFixed(1)} kB; x ${min[0].toFixed(1)}..${max[0].toFixed(1)}, y ${min[1].toFixed(1)}..${max[1].toFixed(1)}, z ${min[2].toFixed(1)}..${max[2].toFixed(1)}`);
@@ -24,8 +24,8 @@ export async function preview(id: string, out: string, zoom = 1) {
     const a = (bearing * Math.PI) / 180, b = (high * Math.PI) / 180;
     const back = new Vector3(Math.sin(a) * Math.cos(b), Math.sin(b), -Math.cos(a) * Math.cos(b));
     const right = new Vector3(0, 1, 0).cross(back).normalize(), up = back.clone().cross(right), scale = ((SIDE / 2) * 0.96 * zoom) / reach;
-    const points = new Float32Array(m.triangles.length * 9), shade: number[][] = [], v = new Vector3();
-    m.triangles.forEach(({ at, color }, t) => {
+    const points = new Float32Array(faces.length * 9), shade: number[][] = [], v = new Vector3();
+    faces.forEach(({ at, color }, t) => {
       at.forEach((p, k) => {
         v.set(...p).sub(middle);
         points.set([SIDE / 2 + v.dot(right) * scale, SIDE / 2 - v.dot(up) * scale, v.dot(back) + reach * 4], t * 9 + k * 3);
