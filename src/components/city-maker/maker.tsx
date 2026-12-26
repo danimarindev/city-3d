@@ -125,7 +125,12 @@ export function CityMaker({ initial, base }: { initial: Area; base: DrawnBase })
     setStatus("loading");
     setNote("");
     setPainted(next.look);
-    scene.current?.clear(next);
+    try {
+      scene.current?.clear(next);
+    } catch (error) {
+      // The model of the city may still make it.
+      console.error(error);
+    }
     if (next.name === NOWHERE) {
       void nameAt(next.lat, next.lon, control.signal).then(async (name) => {
         if (!name) return;
@@ -137,27 +142,42 @@ export function CityMaker({ initial, base }: { initial: Area; base: DrawnBase })
       });
     }
     try {
+      const font = lettering(next.name);
       const setup = async () => {
         if (scene.current) return scene.current.ready;
         const { createCityScene } = await import("@/lib/city-maker/scene").catch((error) => {
           codeless.current = true;
           throw error;
         });
-        await lettering(next.name);
+        await font;
         if (control.signal.aborted || !canvas.current || !veil.current) return;
-        try {
-          scene.current = createCityScene(canvas.current, veil.current, () => roomFor(stage.current), setLost);
-          scene.current.clear(wanted.current);
-        } catch (error) {
+        let made: CityScene | undefined;
+        const giveUp = (error: unknown) => {
           console.error(error);
-          control.abort();
+          made?.dispose();
+          scene.current = shown.current = undefined;
+          // A later request may be waiting for the same view.
+          request.current?.abort();
+          setLive(false);
           setStatus("unsupported");
-          return;
+        };
+        try {
+          made = createCityScene(canvas.current, veil.current, () => roomFor(stage.current), setLost);
+          made.clear(wanted.current);
+        } catch (error) {
+          return giveUp(error);
         }
-        await scene.current.ready;
-        setLive(true);
+        const view = (scene.current = made);
+        await view.ready.then(
+          () => { if (scene.current === view) setLive(true); },
+          (error) => {
+            // Not when the page was left: the view is gone already.
+            if (scene.current === view) giveUp(error);
+            throw error;
+          },
+        );
       };
-      const [model] = await Promise.all([modelFor(next, control.signal), lettering(next.name), setup()]);
+      const [model] = await Promise.all([modelFor(next, control.signal), font, setup()]);
       if (control.signal.aborted || !scene.current) return;
       // The look or the name may have changed since this was asked for.
       const area = { ...wanted.current };
@@ -165,6 +185,7 @@ export function CityMaker({ initial, base }: { initial: Area; base: DrawnBase })
         scene.current.show(model, area);
       } catch (error) {
         console.error(error);
+        shown.current = undefined;
         setStatus("undrawn");
         return;
       }
@@ -243,18 +264,23 @@ export function CityMaker({ initial, base }: { initial: Area; base: DrawnBase })
 
   const run = async (kind: "picture" | "glb" | "share", job: (s: CityScene, area: Area) => Promise<string>) => {
     if (busy) return;
+    // What was on screen at the press. Another city may be asked for while the export gets ready.
+    const asked = request.current;
+    const gone = () => asked !== request.current || asked?.signal.aborted;
     setBusy(kind);
     setNote("");
     try {
       // Let the button show it is working: both exports hold the page for a moment.
       await new Promise((r) => setTimeout(r, 30));
-      if (!scene.current || !shown.current) return;
+      if (!scene.current || !shown.current || gone()) return;
       const about = { ...shown.current };
-      setNote(await job(scene.current, about));
+      const message = await job(scene.current, about);
+      if (gone()) return;
+      setNote(message);
       trackCity(kind, about.name);
     } catch (error) {
-      // Closing the phone's share sheet is not a failure.
-      if (!(error instanceof DOMException && error.name === "AbortError")) {
+      // Closing the phone's share sheet is not a failure, nor is going to another city.
+      if (!gone() && !(error instanceof DOMException && error.name === "AbortError")) {
         console.error(error);
         setNote("That did not work. Please try again.");
       }
@@ -263,9 +289,13 @@ export function CityMaker({ initial, base }: { initial: Area; base: DrawnBase })
     }
   };
 
-  const draw = async (s: CityScene, about: Area) =>
-    new File([await s.picture()], `${fileName(about)}-3d.png`, { type: "image/png" });
+  const draw = async (s: CityScene, about: Area) => {
+    const file = await s.picture();
+    if (scene.current !== s || !sameSquare(about, wanted.current)) throw new DOMException("The city has changed", "AbortError");
+    return new File([file], `${fileName(about)}-3d.png`, { type: "image/png" });
+  };
   const display = (file: File, about: Area, post = false) => {
+    if (!scene.current || !sameSquare(about, wanted.current)) return "";
     setAddress(wanted.current, true, "picture");
     setPicture({ file, url: URL.createObjectURL(file), area: about, post });
     return "";

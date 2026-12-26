@@ -70,7 +70,6 @@ function disposeAll(root: T.Object3D) {
 /** The city as an architect's model: buildings, ground and water on a lettered plinth. */
 function buildModel({ city, shell, marks, props, deck, trees: planted, shade: shaded }: Model, area: Area, shared: Uniforms, detail: number) {
   const group = new T.Group();
-  group.name = `${area.name} in 3D`;
   // Kept in the exported file: the data licence (ODbL) asks for it.
   group.userData = { attribution: CREDIT, source: "https://projects.danimarin.dev/city" };
   const add = (name: string, geometry: T.BufferGeometry, material: T.Material, cast = true) => {
@@ -184,6 +183,7 @@ function buildModel({ city, shell, marks, props, deck, trees: planted, shade: sh
   };
   let painted: Look | undefined;
   const paint = (look: Look) => {
+    group.name = `${area.name} in 3D`;
     // The reverse geocoder may have changed just the lettering.
     if (look !== painted) paintSurfaces(look);
     painted = look;
@@ -349,20 +349,26 @@ export function createCityScene(
    * The first visit ever has to compile every shader, which takes seconds. Drawing would hold the page
    * all that time, and nobody could type: nothing is drawn until the graphics card is done on its own.
    */
-  let warm = false, warmed = () => {};
-  const ready = new Promise<void>((resolve) => (warmed = resolve));
+  let warm = false, disposed = false;
+  let ready: Promise<void> | undefined;
   const warmUp = async () => {
     // A boat for a moment: some cities have them, and an empty base does not.
     boats.follow([{ x: 0, z: 0, dx: 0, dz: 1, half: 1, turn: 1, from: 0, length: 17, width: 5, paint: 0 }]);
     const compiled = renderer.compileAsync(scene, camera);
     boats.follow([]);
-    // Should a driver never say that it is done, drawing makes it finish.
-    await Promise.race([compiled, new Promise((resolve) => setTimeout(resolve, 8000))]);
+    // Should a driver never say that it is done, or fail to, drawing makes it finish.
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      await Promise.race([compiled, new Promise((resolve) => (timer = setTimeout(resolve, 8000)))]);
+    } catch (error) {
+      console.error(error);
+    }
+    clearTimeout(timer);
+    if (disposed) return;
     warm = true;
     fit();
     onVisibility();
     draw();
-    warmed();
   };
   /** Seconds that snow and cars have been moving, and since the cars came out. */
   let clock = 0, driving = 0;
@@ -527,6 +533,15 @@ export function createCityScene(
   /** Puts a model on the table in place of the last one, which has no city standing on it by now. */
   const enter = (arriving: Staged) => {
     const leaving = stage;
+    try {
+      place(arriving, leaving);
+    } finally {
+      // Only now: what the new model shares with the old one, such as shaders, stays in the card.
+      // Should the new one fail halfway, the old one still has to go.
+      if (leaving) discard(leaving);
+    }
+  };
+  const place = (arriving: Staged, leaving: Staged | undefined) => {
     stage = arriving;
     next = undefined;
     const { city, area, kit, empty } = arriving, { size } = city;
@@ -573,19 +588,16 @@ export function createCityScene(
     glideHome(!empty && !held);
     fit();
     light(LOOK[area.look], size, quarter(city));
-    if (!leaving) void warmUp();
     onVisibility();
     draw();
-    // Only now: what the new model shares with the old one, such as shaders, stays in the card.
-    if (leaving) discard(leaving);
   };
   /** Prepares a model, to enter as soon as the one on screen has gone down. */
   const stageNext = (data: Model, area: Area, empty: boolean) => {
     // The model reads its area again whenever it is painted: see grantWish.
     const own = { ...area }, { city, shell, marks } = data, kit = buildModel(data, own, shared, empty ? 64 : detail);
-    const points = empty ? waitingOutline(city.size, kit.floor) : outline(city.size, kit.floor, [shell.position, marks.position]);
-    const arriving: Staged = { kit, area: own, city, points, empty };
+    const arriving: Staged = { kit, area: own, city, points: [], empty };
     try {
+      arriving.points = empty ? waitingOutline(city.size, kit.floor) : outline(city.size, kit.floor, [shell.position, marks.position]);
       dress(arriving);
     } catch (error) {
       discard(arriving);
@@ -613,17 +625,21 @@ export function createCityScene(
       fading = veil.animate({ opacity: [1, 0] }, { duration: 450, easing: "ease-in-out", fill: "backwards" });
       fading.pause();
     }
-    for (const s of [stage, next]) {
-      if (!s) continue;
-      // A city on its way out keeps its name.
-      Object.assign(s.area, sameSquare(s.area, area) ? area : { look: area.look });
-      dress(s);
+    try {
+      for (const s of [stage, next]) {
+        if (!s) continue;
+        // A city on its way out keeps its name.
+        Object.assign(s.area, sameSquare(s.area, area) ? area : { look: area.look });
+        dress(s);
+      }
+      if (stage) light(LOOK[area.look], stage.city.size, quarter(stage.city));
+      raise(grown);
+      draw();
+      done?.();
+    } finally {
+      // Or the copy of the last frame would stay over the view.
+      fading?.play();
     }
-    if (stage) light(LOOK[area.look], stage.city.size, quarter(stage.city));
-    raise(grown);
-    draw();
-    done?.();
-    fading?.play();
   };
 
   /** Fewer pixels when the frames come late. */
@@ -686,8 +702,10 @@ export function createCityScene(
   document.addEventListener("visibilitychange", onVisibility);
 
   return {
-    /** The first frame is on screen. */
-    ready,
+    /** Compile once after clear() has staged the initial model. */
+    get ready() {
+      return (ready ??= warmUp());
+    },
     /** Takes the city away and leaves an empty base with the name of the one that is on its way. */
     clear(area: Area) {
       // The page takes the colours of the next city at once: the one that leaves has to go along.
@@ -807,15 +825,21 @@ export function createCityScene(
       }
     },
     async glb(): Promise<Blob> {
+      grantWish();
       if (next) enter(next);
-      if (!stage) throw new Error("There is no city yet");
+      const current = stage;
+      if (!current || current.empty) throw new Error("There is no city yet");
+      const about = areaQuery(current.area);
       const { GLTFExporter } = await import("three/addons/exporters/GLTFExporter.js");
+      grantWish();
+      if (stage !== current || next || areaQuery(current.area) !== about) throw new DOMException("The city has changed", "AbortError");
       // Bridges and boats may still be on their way up.
       raise((grown = goal));
-      const file = await new GLTFExporter().parseAsync(stage.kit.group, { binary: true, maxTextureSize: 2048 });
+      const file = await new GLTFExporter().parseAsync(current.kit.group, { binary: true, maxTextureSize: 2048 });
       return new Blob([file as ArrayBuffer], { type: "model/gltf-binary" });
     },
     dispose() {
+      disposed = true;
       cancelAnimationFrame(frame);
       cancelAnimationFrame(wishing);
       fading?.cancel();
