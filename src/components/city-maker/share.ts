@@ -9,7 +9,7 @@ export function postText({ name, look }: Area) {
 }
 
 export const composerUrl = (area: Area) =>
-  `https://x.com/intent/post?${new URLSearchParams({ text: postText(area), url: linkTo(area), via: "danimarin_04" })}`;
+  `https://x.com/intent/post?${new URLSearchParams({ text: postText(area), url: linkTo(area), via: "danimarindev" })}`;
 
 export const fileName = ({ name }: Area) =>
   name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "") || "city";

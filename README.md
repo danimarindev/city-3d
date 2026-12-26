@@ -82,4 +82,4 @@ Map data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright
 
 The code is licensed under [MIT](LICENSE), and so are the landmarks modelled in code by this project, both their source in `tools/landmarks/models` and the files made from it. The map-derived landmark database is available under [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Bundled fonts include their [SIL Open Font Licenses](fonts/).
 
-By [Dani Marín](https://danimarin.dev) · [@danimarin_04](https://x.com/danimarin_04)
+By [Dani Marín](https://danimarin.dev) · [@danimarindev](https://x.com/danimarindev)
