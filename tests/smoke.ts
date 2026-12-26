@@ -40,11 +40,20 @@ try {
     assert.equal(headers.get("x-frame-options"), "SAMEORIGIN", path);
     assert.equal(headers.get("x-powered-by"), null, path);
   }
-  for (const path of ["/projects/monuments", "/projects/landmarks/eiffel-tower.bin", "/projects/tiles/8296-5636.pbf"]) {
+  for (const path of ["/projects/near?at=48.85826,2.29450&size=600", "/projects/places?q=eiffel", "/projects/landmarks/eiffel-tower.bin", "/projects/tiles/8296-5636.pbf"]) {
     const { headers, status } = await fetch(home + path);
     assert.equal(status, 200, path);
     assert.match(headers.get("cache-control") ?? "", /max-age=86400/, path);
     assert.equal(headers.get("x-content-type-options"), "nosniff", path);
+  }
+  const near = await (await fetch(`${home}/projects/near?at=48.85826,2.29450&size=600`)).json();
+  assert.equal(near[0][0], "eiffel-tower");
+  const [tower] = await (await fetch(`${home}/projects/places?q=torre%20eiffel`)).json();
+  assert.equal(tower[0], "eiffel-tower");
+  const model = `${home}/projects/landmarks/eiffel-tower.bin`, etag = (await fetch(model)).headers.get("etag");
+  assert.equal((await fetch(model, { headers: { "If-None-Match": etag! } })).status, 304);
+  for (const [path, status] of [["near?at=91,0&size=600", 400], ["near?at=0,0&size=5000", 400], [`places?q=${"a".repeat(201)}`, 400], ["landmarks/nothing.bin", 404], ["landmarks/..%2Findex.json", 404]] as const) {
+    assert.equal((await fetch(`${home}/projects/${path}`)).status, status, path);
   }
   const optimizer = await fetch(`${home}/_next/image?url=%2Fcity%2Fprojects%2Fcity.jpg&w=640&q=75`);
   assert.equal(optimizer.status, 404, "The image optimizer is closed");

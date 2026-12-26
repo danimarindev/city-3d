@@ -4,11 +4,12 @@ import { PbfWriter } from "pbf";
 import { EXAMPLES } from "../src/lib/city-maker/area";
 import { creditOf } from "../src/lib/city-maker/credit";
 import { fetchHeights, surveyor } from "../src/lib/city-maker/heights";
-import { landmarkFile, tileFile } from "../src/lib/city-maker/landmark-files";
+import { tileFile } from "../src/lib/city-maker/landmark-files";
 import { fetchWithin } from "../src/lib/city-maker/request";
 import { downloadCity } from "../src/lib/city-maker/source";
 import { decodeCity, type Pt } from "../src/lib/city-maker/tiles";
 import { withFetch } from "./fake-fetch";
+import { diskLandmarks } from "./disk-landmarks";
 
 type Box = [x0: number, y0: number, x1: number, y1: number, height: number];
 /** A tile of the registry with rectangular buildings, in units of the tile. */
@@ -49,7 +50,7 @@ test("heights written as floors of 2.5 m become real storeys, and measured ones 
 
 test("the registry fills in what the map lacks, and both halves of a building across two tiles still match", async () => {
   const spot = EXAMPLES.find(({ name }) => name === "Granollers")!;
-  const map = await downloadCity({ ...spot, size: 1000, look: "day" }, new AbortController().signal, landmarkFile, tileFile);
+  const map = await downloadCity({ ...spot, size: 1000, look: "day" }, new AbortController().signal, diskLandmarks, tileFile);
   const plain = await decodeCity(map);
   // One height above the border of the tiles and another one below it.
   const heights = map.tiles.map(({ x, y }) => ({ x, y, bytes: registryTile([[0, 0, 4096, 4096, y === 6105 ? 31.7 : 33.9]]) }));

@@ -9,7 +9,7 @@ Bug reports, fixes and ideas are welcome. You can write in English or Spanish.
 - **Small fixes:** open a pull request directly.
 - **New features, visual changes or new dependencies:** open an issue first, so we can agree on the approach before you spend time on it.
 - **Wrong or missing map data:** if a building or street is wrong in [OpenStreetMap](https://www.openstreetmap.org/), fix it there. Map tiles take some time to pick up the change.
-- **Landmarks:** you can model a new one or improve one of ours. Follow the [landmark guide](tools/landmarks/README.md), and don't edit the `.bin` files or [LANDMARKS.md](LANDMARKS.md) by hand: the commands write them.
+- **Landmarks:** you can model a new one or improve one of ours. Follow the [landmark guide](tools/landmarks/README.md), and don't edit the `.bin` files, [`data`](data) or [LANDMARKS.md](LANDMARKS.md) by hand: the commands write them.
 
 ## Set up
 
@@ -22,7 +22,8 @@ Fork the repository, clone your fork and follow [Run locally](README.md#run-loca
 | `src/app` | Page, styles, and the routes for link previews and landmarks |
 | `src/components/city-maker` | Interface: map picker, search, sharing and exports |
 | `src/lib/city-maker` | Map decoding, geometry, 3D scene and link previews |
-| `public/projects` | Landmark models, bundled map tiles and images |
+| `public/projects` | Models of the landmarks chosen by hand, bundled map tiles and images |
+| `data/extracts` | Landmarks and models found in map extracts, two files for each one |
 | `tools/landmarks` | Landmark models and the tools that build them |
 | `tests` | Offline regression tests |
 
@@ -46,7 +47,15 @@ Browsers block any outside service missing from `src/lib/security.ts`. Install s
 
 Add a regression test when you fix a bug in the geometry, map decoding or links. Tests must run without a network connection, using the tiles in `public/projects/tiles`.
 
-For visual changes, try more than one place and style, and check a narrow phone-sized window.
+### Visual evidence
+
+For changes to the interface, the 3D scene or link previews, capture the affected view on the base branch and again with your changes. Keep the same link, camera angle, style, viewport and interaction state so reviewers can compare them. For search, use the same query and let the results settle.
+
+Try more than one place and style. Include a phone-sized comparison when the interface adapts to screen width. For motion or timing, add a short recording. Save review files locally in `captures/` and drag them into the GitHub pull request description. Keep them out of commits.
+
+The screenshot check runs on PRs ready for review that touch the app, components, city engine, project assets, landmark data or fonts. It looks for two different HTTPS images in a single row of the template. Reviewers check what the images show.
+
+If nothing visible changes, replace the table with a line like `No visual change — only the cache expiry changed.` or `Sin cambios visuales — solo cambia la caché.`
 
 ## Open a pull request
 

@@ -1,19 +1,29 @@
-<!-- The title becomes the commit message on main. Start it with a verb: "Fix bridge shadows at sunset". -->
+<!-- Start the title with a verb. It becomes the commit message on main. -->
 
 ## What and why
 
-<!-- What changes, and what problem does it solve? Link the issue if there is one: "Closes #123". -->
+<!-- What did people see before? What changes for them now? Link the issue if there is one. -->
 
-## How to check it
+## Verification
 
-<!-- Steps, or a link to a place that shows the change: /city?... -->
+<!-- Give a reproducible /city link or steps, the expected result and what you observed.
+List relevant tests and any checks you couldn't run. -->
 
-## Screenshots
+## Visual evidence
 
-<!-- Before and after, for visual changes. Otherwise, delete this section. -->
+<!-- For UI, scene or link preview changes, upload both screenshots to GitHub.
+Use the same place, camera, style, viewport and interaction state. Keep the phone row for responsive UI.
+Include a short recording if motion or timing matters. Keep review files out of git.
+For nonvisual changes replace the table with a line starting "No visual change — " followed by the reason. -->
+
+| View | Before | After |
+| --- | --- | --- |
+| Desktop | | |
+| Phone | | |
 
 ## Checklist
 
 - [ ] The pull request contains a single change
-- [ ] `bun run lint`, `bun test`, `bun run build` and `bun run smoke` pass
+- [ ] I ran `bun run lint`, `bun test`, `bun run build` and `bun run smoke` and reported any failures
 - [ ] I added or updated tests and documentation where needed
+- [ ] I attached matching before and after screenshots or explained why there is no visual change

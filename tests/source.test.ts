@@ -6,7 +6,7 @@ import { withFetch } from "./fake-fetch";
 
 // None of the examples, so its tiles come from the network.
 const area: Area = { name: "Girona", lat: 41.9793, lon: 2.8199, size: 250, look: "day" };
-const noLandmarks = async () => new TextEncoder().encode("[]");
+const noLandmarks = { near: async () => [], model: () => Promise.reject(new Error("There are none")) };
 const load = () => downloadCity(area, AbortSignal.timeout(5000), noLandmarks);
 const edition = (tiles: unknown) => Response.json({ tiles });
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { MapPin, Search, X } from "lucide-react";
+import { Box, MapPin, MapPinned, Search, X } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { EXAMPLES } from "@/lib/city-maker/area";
 import { hasSearch, searchPlaces, type Hit } from "@/lib/city-maker/geocode";
@@ -158,7 +158,17 @@ export function PlaceSearch({ onPick }: { onPick: (hit: Hit) => void }) {
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => pick(hit)}
           >
-            {!query && <MapPin size={16} aria-hidden />}<strong>{hit.name}</strong> <span>{hit.detail}</span>
+            {hit.model === undefined ? (
+              <>{!query && <MapPin size={16} aria-hidden />}<strong>{hit.name}</strong> <span>{hit.detail}</span></>
+            ) : (
+              <div className="maker-sight">
+                {hit.model ? <Box size={18} aria-hidden /> : <MapPinned size={18} aria-hidden />}
+                <div>
+                  <strong>{hit.name}</strong>
+                  <span>{hit.detail} · {hit.model ? "Dedicated 3D model" : "City map in 3D"}</span>
+                </div>
+              </div>
+            )}
           </li>
         ))}
         {waiting && <li className="empty" role="presentation">Searching…</li>}
