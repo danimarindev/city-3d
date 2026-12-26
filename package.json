@@ -30,7 +30,7 @@
     "@types/three": "^0.187.0",
     "eslint": "^10.17.0",
     "eslint-config-next": "16.5.3",
-    "typescript": "^5.9.3"
+    "typescript": "^7.1.2"
   },
   "trustedDependencies": [],
   "description": "Build and share 3D models of cities and landmarks from open map data.",
