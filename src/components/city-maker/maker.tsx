@@ -134,16 +134,16 @@ export function CityMaker({ initial, base }: { initial: Area; base: DrawnBase })
     setStatus("loading");
     setNote("");
     setPainted(next.look);
-    if (next.name === NOWHERE) {
-      void nameAt(next.lat, next.lon, control.signal).then(async (name) => {
-        if (!name) return;
-        await lettering(name);
-        if (control.signal.aborted) return;
-        const named = { ...wanted.current, name };
-        setAddress(named, false, history.state?.dialog);
-        restyle(named);
-      });
-    }
+    /** The first name to arrive stays: a link may already have it. */
+    let naming: Promise<void> | undefined;
+    const christen = (name?: string) => naming ??= name ? lettering(name).then(() => {
+      if (control.signal.aborted) return;
+      const named = { ...wanted.current, name };
+      setAddress(named, false, history.state?.dialog);
+      restyle(named);
+    }) : undefined;
+    const nameless = next.name === NOWHERE;
+    if (nameless) void nameAt(next.lat, next.lon, control.signal).then(christen);
     try {
       const data = modelFor(next, control.signal);
       if (data instanceof Promise) {
@@ -190,6 +190,8 @@ export function CityMaker({ initial, base }: { initial: Area; base: DrawnBase })
         );
       };
       const [model] = await Promise.all([data, font, setup()]);
+      // The search does not answer everywhere. The map that has just arrived has names too.
+      if (nameless) await christen(model.city.town);
       if (control.signal.aborted || !scene.current) return;
       // The look or the name may have changed since this was asked for.
       const area = { ...wanted.current };

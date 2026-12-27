@@ -25,8 +25,11 @@ export type Block = { foundation?: Block; rings: Ring[]; base: number; top: numb
 export type Shape = { kind: string; rings: Pt[][]; sport?: string };
 /** `oneway`: 1 along the points, -1 against them. `level`: above the ground for bridges. */
 export type Line = { kind: string; pts: Pt[]; oneway: number; level: number };
-/** `surveyed`: some heights come from a land registry. `pitch`: buildings lower than this have sloping roofs here. 0 where roofs are flat. */
-export type CityData = { terrain?: Terrain; surveyed?: boolean; size: number; pitch: number; blocks: Block[]; water: Ring[][]; ground: Shape[]; lines: Line[]; tallest: number; landmarks: Solid[]; marks: Markings; decks: Decks; boats: Boats; climate?: Climate };
+/** `surveyed`: some heights come from a land registry. `pitch`: buildings lower than this have sloping roofs here. 0 where roofs are flat. `town`: the name that the map gives to the place. */
+export type CityData = { town?: string; terrain?: Terrain; surveyed?: boolean; size: number; pitch: number; blocks: Block[]; water: Ring[][]; ground: Shape[]; lines: Line[]; tallest: number; landmarks: Solid[]; marks: Markings; decks: Decks; boats: Boats; climate?: Climate };
+
+/** How far the name of a place reaches, in metres: a city names streets that a neighbourhood does not. */
+const NAMES: Record<string, number> = { city: 4000, town: 2500, village: 1500, suburb: 1000, quarter: 600, neighbourhood: 500, hamlet: 500 };
 
 function areaOf(pts: Pt[]) {
   let sum = 0;
@@ -286,7 +289,7 @@ export async function decodeCity({ lat, lon, size, cx, cy, metres, tiles, landma
   const half = size / 2;
   const pieces: Piece[] = [], seams: Seam[] = [];
   const sports: { sport: string; at: Pt }[] = [];
-  let coast = false;
+  let coast = false, nearest = Infinity;
   const city: CityData = { size, pitch: pitchedUpTo(lat, lon), blocks: [], water: [], ground: [], lines: [], tallest: 0, landmarks, marks: { crossings: [], junctions: [] }, decks: { spans: [], slabs: [] }, boats: { moored: [], cruising: [] } };
   for (const { x, y, bytes } of tiles) {
     // A tile takes some 20 ms: between two, the server answers others.
@@ -334,6 +337,16 @@ export async function decodeCity({ lat, lon, size, cx, cy, metres, tiles, landma
         return [done.filter((r) => r.pts.length > 2)];
       });
     };
+
+    each("place", (f, p) => {
+      const name = p["name:en"] ?? p["name:latin"] ?? p.name, reach = NAMES[`${p.class}`];
+      const at = f.loadGeometry()[0]?.[0];
+      if (!name || !reach || !at) return;
+      const far = Math.hypot(...place(f.extent).to([at.x, at.y])) / reach;
+      if (far >= nearest) return;
+      nearest = far;
+      city.town = `${name}`;
+    });
 
     each("building", (f, p) => {
       const height = Number(p.render_height) || 0, base = Number(p.render_min_height) || 0;

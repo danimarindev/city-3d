@@ -1,10 +1,43 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { PbfWriter } from "pbf";
 import { EXAMPLES } from "../src/lib/city-maker/area";
 import { tileFile } from "../src/lib/city-maker/landmark-files";
-import { loadCity } from "../src/lib/city-maker/tiles";
+import { decodeCity, loadCity } from "../src/lib/city-maker/tiles";
 import { buildingMesh } from "../src/lib/city-maker/buildings";
 import { diskLandmarks } from "./disk-landmarks";
+
+/** A tile with nothing but the names of places, at so many metres east of the centre of the square. */
+function named(places: [kind: string, metres: number, names: Record<string, string>][]) {
+  const extent = 4096, side = 2000, tile = new PbfWriter();
+  tile.writeMessage(3, (_, layer) => {
+    const keys: string[] = [], values: string[] = [];
+    const at = (list: string[], text: string) => (list.includes(text) ? list.indexOf(text) : list.push(text) - 1);
+    layer.writeVarintField(15, 2);
+    layer.writeStringField(1, "place");
+    for (const [kind, metres, names] of places) {
+      const tags = Object.entries({ class: kind, ...names }).flatMap(([key, value]) => [at(keys, key), at(values, value)]);
+      layer.writeMessage(2, (_, feature) => {
+        feature.writePackedVarint(2, tags);
+        feature.writeVarintField(3, 1);
+        // Move to one point, from the corner: both numbers in zigzag.
+        feature.writePackedVarint(4, [9, 2 * Math.round(extent * (0.5 + metres / side)), extent]);
+      }, undefined);
+    }
+    for (const key of keys) layer.writeStringField(3, key);
+    for (const value of values) layer.writeMessage(4, (text, v) => v.writeStringField(1, text), value);
+    layer.writeVarintField(5, extent);
+  }, undefined);
+  return { lat: 24.478, lon: 118.078, size: 1000, cx: 0.5, cy: 0.5, metres: side, tiles: [{ x: 0, y: 0, bytes: new Uint8Array(tile.finish()) }], landmarks: [], missingLandmarks: false };
+}
+
+test("the map names a place after its city, or after the neighbourhood when the city is far", async () => {
+  const town = async (...places: Parameters<typeof named>[0]) => (await decodeCity(named(places))).town;
+  assert.equal(await town(["neighbourhood", 300, { name: "Near" }], ["city", 700, { name: "厦门市", "name:en": "Xiamen" }]), "Xiamen");
+  assert.equal(await town(["suburb", 100, { name: "Lujiazui" }], ["city", 900, { name: "Pudong" }]), "Lujiazui");
+  assert.equal(await town(["city", 100, {}], ["state", 0, { name: "Fujian" }], ["hamlet", 900, { name: "سد", "name:latin": "Sad" }]), "Sad");
+  assert.equal(await town(), undefined);
+});
 
 test("the two halves of a Granollers building share height, footprint and wall colour", async () => {
   const spot = EXAMPLES.find(({ name }) => name === "Granollers")!;
