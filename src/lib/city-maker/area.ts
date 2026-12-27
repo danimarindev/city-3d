@@ -15,6 +15,7 @@ export const USUAL = 1000;
 export const EXAMPLES: Spot[] = [
   { name: "Eiffel Tower", lat: 48.85826, lon: 2.2945, size: 600 },
   { name: "New York", lat: 40.7095, lon: -74.0118, size: USUAL },
+  { name: "Tokyo", lat: 35.65858, lon: 139.74543, size: 600 },
   { name: "Colosseum", lat: 41.89021, lon: 12.49232, size: 600 },
   { name: "Machu Picchu", lat: -13.16325, lon: -72.5453, size: 400 },
   { name: "Taj Mahal", lat: 27.17502, lon: 78.04209, size: 600 },
