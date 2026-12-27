@@ -46,9 +46,11 @@ type Place = Pick<Area, "lat" | "lon" | "size">;
 export type ReadTile = (x: number, y: number, signal: AbortSignal) => Promise<Uint8Array<ArrayBuffer>>;
 const localTile: ReadTile = (x, y, signal) => fetchWithin(`${CITY_RESOURCES}/tiles/${x}-${y}.pbf`, 3500, signal);
 
+/** Its tiles weigh more than those of all the others, and the network of the map is closer to Japan than this server. */
+const FAR = "Tokyo";
 /** The local tiles cover up to 1 km. */
 export function hasTiles({ lat, lon, size }: Place) {
-  return size <= 1000 && EXAMPLES.some((spot) => Math.abs(spot.lat - lat) <= 0.00005 && Math.abs(spot.lon - lon) <= 0.00005);
+  return size <= 1000 && EXAMPLES.some((spot) => spot.name !== FAR && Math.abs(spot.lat - lat) <= 0.00005 && Math.abs(spot.lon - lon) <= 0.00005);
 }
 
 async function tileBytes(x: number, y: number, local: ReadTile | undefined, signal: AbortSignal) {
