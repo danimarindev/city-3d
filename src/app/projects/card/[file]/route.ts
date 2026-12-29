@@ -1,6 +1,5 @@
-import { CITY_RESOURCES } from "@/lib/city-path";
 import type { Area } from "@/lib/city-maker/area";
-import { renderCard } from "@/lib/city-maker/card";
+import { renderCard, renderNameCard } from "@/lib/city-maker/card";
 import { tilePixels } from "@/lib/city-maker/card-ink";
 import { fetchTerrain } from "@/lib/city-maker/elevation";
 import { fetchHeights } from "@/lib/city-maker/heights";
@@ -84,18 +83,28 @@ export async function GET(request: Request, { params }: { params: Promise<{ file
   }
   try {
     const { jpg, partial } = await Promise.race([card(file, area), late(PATIENCE_MS, "The card")]);
-    return new Response(new Uint8Array(jpg), {
-      headers: {
-        "Content-Type": "image/jpeg",
-        "Content-Length": `${jpg.length}`,
-        "Cache-Control": partial ? "public, max-age=60" : "public, max-age=86400, s-maxage=2592000",
-        "X-Content-Type-Options": "nosniff",
-      },
-    });
+    return picture(jpg, partial ? "public, max-age=60" : "public, max-age=86400, s-maxage=2592000");
   } catch (error) {
     console.error(`City card ${encodeURIComponent(file)}: ${error instanceof Error ? error.message : error}`);
-    return new Response(null, { status: 302, headers: { Location: `${CITY_RESOURCES}/city.jpg`, "Cache-Control": "no-store" } });
   }
+  // Social networks keep what they get under this address, redirects included: it can only show this place.
+  try {
+    return picture(await renderNameCard(area), "no-store");
+  } catch (error) {
+    console.error(`City name card ${encodeURIComponent(file)}: ${error instanceof Error ? error.message : error}`);
+    return new Response(null, { status: 503, headers: { "Cache-Control": "no-store", "Retry-After": "60" } });
+  }
+}
+
+function picture(jpg: Buffer, cache: string) {
+  return new Response(new Uint8Array(jpg), {
+    headers: {
+      "Content-Type": "image/jpeg",
+      "Content-Length": `${jpg.length}`,
+      "Cache-Control": cache,
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
 }
 
 function decode(file: string) {

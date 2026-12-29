@@ -98,7 +98,7 @@ export async function word(text: string, px: number) {
   }).extractChannel(3).raw().toBuffer({ resolveWithObject: true });
   return { data, width: info.width, height: info.height };
 }
-type Word = Awaited<ReturnType<typeof word>>;
+export type Word = Awaited<ReturnType<typeof word>>;
 
 /** The ink on the plinth: the name on the left and the coordinates on the right, as in the page. */
 export async function lettering(area: Area, width: number, height: number) {

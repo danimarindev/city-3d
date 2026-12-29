@@ -48,7 +48,7 @@ In Coolify, choose the Dockerfile build pack and port 3000. If the domain includ
 
 Every page has a Content Security Policy with a nonce of its own, so do not cache its HTML in a proxy or CDN. The allowed outside services are in [`src/lib/security.ts`](src/lib/security.ts). Set `Strict-Transport-Security` where TLS ends, since it covers the whole host.
 
-Link previews use the CPU: the server draws one at a time and keeps up to 30 waiting. Limit requests per visitor to `/city/projects/card/*` in your proxy or CDN. To report a vulnerability, read the [security policy](SECURITY.md).
+Link previews use the CPU: the server draws one at a time and keeps up to 30 waiting. A preview that takes over 8 seconds or fails is replaced by a plain picture with the name and coordinates of the same place, which is not cached. Limit requests per visitor to `/city/projects/card/*` in your proxy or CDN. To report a vulnerability, read the [security policy](SECURITY.md).
 
 ### Optional analytics
 

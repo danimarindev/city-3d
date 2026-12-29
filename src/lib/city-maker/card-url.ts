@@ -1,8 +1,8 @@
 import { CITY_RESOURCES } from "@/lib/city-path";
 import { LOOKS, onMap, SIZES, type Area } from "./area";
 
-/** Raise it when the drawing changes: X and Cloudflare keep the old pictures by their address. */
-const VERSION = 4;
+/** Raise it when the drawing changes, or to drop wrong pictures: X and Cloudflare keep the old pictures by their address. */
+const VERSION = 5;
 
 /** The letters that the files in fonts/ can write. */
 const LATIN = "A-Za-zÀ-ÖØ-öø-ēĖ-īĮ-ķĹ-ľŁ-ňŊ-ōŐ-žƠơƯưȘ-țəẀ-ẅẠ-ỹ";
