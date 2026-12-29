@@ -1,10 +1,10 @@
 import sharp from "sharp";
 import { Color, Vector3 } from "three";
-import type { Area } from "./area";
+import { coordinates, type Area } from "./area";
 import { banksOf, SLAB } from "./banks";
 import { buildBoat, cruisePose } from "./boats";
 import { buildingMesh, foundations, WATER } from "./buildings";
-import { lettering, svgCanvas, word } from "./card-ink";
+import { lettering, svgCanvas, word, type Word } from "./card-ink";
 import { breather, rasterise, type Breathe } from "./card-raster";
 import { FLOOD_HEIGHT, GRID, LAMP, MIRROR, POOL } from "./facade";
 import { lampSpots, MASK, paintGround, paintMask, scatter } from "./ground";
@@ -643,12 +643,36 @@ export async function renderCard(city: CityData, area: Area): Promise<Buffer> {
   }
   const credit = await word(creditOf(city), 15), pen = bytes(look.ink);
   if (look.snow) snowfall(picture, camera, floor, near, credit.width);
-  const left = width - 28 - credit.width, top = height - 24 - credit.height;
-  for (let y = 0; y < credit.height; y++) {
-    for (let x = 0; x < credit.width; x++) {
-      const i = ((top + y) * width + left + x) * 3, cover = (credit.data[y * credit.width + x] / 255) * 0.7;
+  write(picture, credit, width - 28 - credit.width, height - 24 - credit.height, pen, 0.7);
+  return jpeg(picture);
+}
+
+/** What a link shows while its model is not ready: the name and the coordinates of that same place, never another one. */
+export async function renderNameCard(area: Area): Promise<Buffer> {
+  const { width, height } = CARD, look = LOOK[area.look], pen = bytes(look.ink), room = width - 160;
+  const picture = Buffer.alloc(width * height * 3, Buffer.from(bytes(look.sky)));
+  const middle = (text: Word, y: number, strength: number) =>
+    write(picture, text, Math.round((width - text.width) / 2), Math.round(y - text.height / 2), pen, strength);
+  // The coordinates go first, as in `lettering`: they load the Latin font.
+  const where = await word(coordinates(area), area.name ? 40 : 72);
+  if (area.name) {
+    let name = await word(area.name, 104);
+    if (name.width > room) name = await word(area.name, (104 * room) / name.width);
+    middle(name, height * 0.45, 1);
+    middle(where, height * 0.62, 0.7);
+  } else middle(where, height / 2, 1);
+  return jpeg(picture);
+}
+
+/** Puts a text on the picture, which has room for all of it. */
+function write(picture: Buffer, text: Word, left: number, top: number, pen: Rgb, strength: number) {
+  for (let y = 0; y < text.height; y++) {
+    for (let x = 0; x < text.width; x++) {
+      const i = ((top + y) * CARD.width + left + x) * 3, cover = (text.data[y * text.width + x] / 255) * strength;
       for (let k = 0; k < 3; k++) picture[i + k] += (pen[k] - picture[i + k]) * cover;
     }
   }
-  return sharp(picture, { raw: { width, height, channels: 3 } }).jpeg({ quality: 88, chromaSubsampling: "4:4:4" }).toBuffer();
 }
+
+const jpeg = (picture: Buffer) =>
+  sharp(picture, { raw: { ...CARD, channels: 3 } }).jpeg({ quality: 88, chromaSubsampling: "4:4:4" }).toBuffer();
