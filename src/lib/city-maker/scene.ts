@@ -15,6 +15,7 @@ import { daylight } from "./daylight";
 import { LOOK, type Look } from "./looks";
 import { geometryOf } from "./buffer-geometry";
 import { creditOf } from "./credit";
+import type { PrintMesh, PrintInput } from "./print";
 import type { Model } from "./prepare";
 import { INK, outlines } from "./outline";
 import { atOnce, shadeOf, tableShadow, TABLE_SIDE } from "./shade";
@@ -226,7 +227,13 @@ function buildModel({ city, shell, marks, props, deck, banks, trees: planted, sh
   const terrain = new T.DataTexture(levels, width, width, T.RedFormat, T.HalfFloatType);
   terrain.magFilter = terrain.minFilter = T.LinearFilter;
   terrain.needsUpdate = true;
-  return { group, paint, floor: bottom, shade, shades, terrain, sketch, draft, relief, positions: positions.array };
+  // Share the positions with Three.js, but leave colours, textures and normals out of the worker message.
+  const shape = ({ position, index }: PrintMesh) => ({ position, index });
+  const print: PrintInput = {
+    size: city.size, terrain: city.terrain, lines: city.lines, credit: creditOf(city),
+    water: shape(banks.water), buildings: [shell, marks, deck].map(shape),
+  };
+  return { group, paint, print, floor: bottom, shade, shades, terrain, sketch, draft, relief, positions: positions.array };
 }
 
 const ease = (t: number) => (t < 0.5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2);
@@ -831,6 +838,11 @@ export function createCityScene(
     zoom(factor: number) {
       takeOver();
       controls.dollyOut(factor);
+    },
+    printInput() {
+      // The next square may already be available while the old one is still sinking.
+      const current = next ?? stage;
+      if (current && !current.empty) return current.kit.print;
     },
     /** A picture ready to post: wide from a wide screen, 4:5 from a phone. */
     async picture(): Promise<Blob> {
