@@ -2,7 +2,7 @@
 
 import { AnalyticsChoice } from "@/components/analytics";
 import { GTM_ID, trackCity } from "@/lib/track";
-import { Box, Check, ChevronUp, DraftingCompass, ImageDown, Info, Link2, Map as MapIcon, MapPin, Moon, RotateCcw, Scan, Share2, Snowflake, Sun, Sunset, X } from "lucide-react";
+import { Play, Square, Box, Check, ChevronUp, DraftingCompass, ImageDown, Info, Link2, Map as MapIcon, MapPin, Moon, RotateCcw, Scan, Share2, Snowflake, Sun, Sunset, X } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { preconnect, preload } from "react-dom";
@@ -86,6 +86,7 @@ export function CityMaker({ initial, base }: { initial: Area; base: DrawnBase })
   const shown = useRef<Area>(undefined);
   const [area, setArea] = useState(initial);
   /** The look that is painted. The page changes its colours together with the model. */
+  const [playing, setPlaying] = useState(false);
   const [painted, setPainted] = useState(initial.look);
   /** The 3D view has taken the place of the drawing. */
   const [live, setLive] = useState(false);
@@ -383,7 +384,7 @@ export function CityMaker({ initial, base }: { initial: Area; base: DrawnBase })
   /** While a button works the others wait, but it does not look switched off. */
   const button = (kind: typeof busy) => ({ disabled: !usable || (!!busy && busy !== kind), "aria-busy": busy === kind || undefined });
   return (
-    <main className="maker" style={{ "--sky": look.sky, "--ink": look.ink } as React.CSSProperties} data-look={painted} data-cinema={cinema || undefined}>
+    <main className="maker" style={{ "--sky": playing ? "var(--cycle-sky)" : look.sky, "--ink": playing ? "var(--cycle-ink)" : look.ink, transition: playing ? "none" : undefined } as React.CSSProperties} data-look={painted} data-cinema={cinema || undefined}>
       <meta name="theme-color" content={look.sky} />
       <canvas
         ref={canvas}
@@ -409,11 +410,21 @@ export function CityMaker({ initial, base }: { initial: Area; base: DrawnBase })
             <MapIcon size={19} aria-hidden />
           </button>
         </div>
+        <button type="button" className="maker-cinema cycle" disabled={!usable || !!busy}
+          aria-label={playing ? "Stop 24 hours" : "Play 24 hours in 10 seconds"}
+          title={playing ? "Stop 24 hours" : "Play 24 hours in 10 seconds"}
+          onClick={() => {
+            if (playing) scene.current?.stopCycle();
+            else if (scene.current?.playCycle(() => setPlaying(false))) setPlaying(true);
+          }}>
+          {playing ? <Square size={16} aria-hidden /> : <Play size={16} aria-hidden />}
+          <span>{playing ? "Stop" : "24h"}</span>
+        </button>
         <button type="button" ref={cinemaButton} className="maker-cinema" aria-label="Cinema mode" aria-keyshortcuts="c"
           title="Cinema mode (C) · Tap or press Esc to exit" disabled={!usable || !!busy} onClick={enter}>
           <Scan size={21} aria-hidden /><span>Cinema</span>
         </button>
-        <button type="button" className="maker-share" popoverTarget="share-options" aria-label="Share and export"
+        <button type="button" className="maker-share" onClick={() => scene.current?.stopCycle()} popoverTarget="share-options" aria-label="Share and export"
           disabled={!usable && status !== "unsupported"} title="Share and export">
           <Share2 size={18} aria-hidden /><span>Share</span>
         </button>
@@ -488,7 +499,7 @@ export function CityMaker({ initial, base }: { initial: Area; base: DrawnBase })
               const Icon = lightIcons[id];
               return (
                 <button key={id} type="button" aria-label={LOOK[id].label} data-label={LOOK[id].label}
-                  aria-pressed={id === area.look} onClick={() => paint(id)}>
+                  aria-pressed={!playing && id === area.look} onClick={() => paint(id)}>
                   <Icon size={21} strokeWidth={1.8} aria-hidden />
                 </button>
               );

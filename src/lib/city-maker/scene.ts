@@ -11,6 +11,7 @@ import { drivesOnLeft } from "./driving-side";
 import { grounded, rising, studioTable, uniforms, type Uniforms } from "./facade";
 import { paintGround, plantTrees } from "./ground";
 import { carFleet, sailing, snowfall } from "./life";
+import { daylight } from "./daylight";
 import { LOOK, type Look } from "./looks";
 import { geometryOf } from "./buffer-geometry";
 import { creditOf } from "./credit";
@@ -238,8 +239,8 @@ type Staged = {
 };
 
 /** Gives a model the look of its area, with all that takes time: what follows has to run without a jerk. */
-function dress(s: Staged) {
-  const look = LOOK[s.area.look], { kit } = s;
+function dress(s: Staged, look = LOOK[s.area.look]) {
+  const { kit } = s;
   kit.paint(look);
   kit.draft(!!look.trace);
   s.shadow?.dispose();
@@ -624,9 +625,19 @@ export function createCityScene(
   };
 
   /** Paints the look that was asked for, under a copy of the last frame that fades away. */
+  let cycle: { start: number; finish: () => void } | undefined;
+  const stopCycle = () => {
+    if (!cycle || !stage) return;
+    cycle.finish();
+    cycle = undefined;
+    dress(stage);
+    light(LOOK[stage.area.look], stage.city.size, quarter(stage.city));
+  };
+
   const grantWish = () => {
     cancelAnimationFrame(wishing);
     if (!wish) return;
+    stopCycle();
     const { area, done } = wish;
     wish = undefined;
     const change = stage && stage.area.look !== area.look;
@@ -686,6 +697,17 @@ export function createCityScene(
     }
     if (next && grown === 0) enter(next);
     advanceGlide(seconds);
+    if (cycle) {
+      const progress = (now - cycle.start) / 10000;
+      if (progress >= 1) stopCycle();
+      else {
+        const look = daylight(Math.max(0, progress));
+        light(look, stage.city.size, quarter(stage.city));
+        const page = canvas.closest<HTMLElement>(".maker");
+        page?.style.setProperty("--cycle-sky", look.sky);
+        page?.style.setProperty("--cycle-ink", look.ink);
+      }
+    }
     const { top, bottom, side } = roomNow();
     if (Math.abs(top - room.top) + Math.abs(bottom - room.bottom) > 0.5) {
       const part = still ? 1 : 1 - 0.0001 ** seconds;
@@ -721,9 +743,18 @@ export function createCityScene(
   return {
     /** A modal has the user's attention. Leave the last frame in the background. */
     pause(value: boolean) {
+      stopCycle();
       if (paused === value) return;
       paused = value;
       onVisibility();
+    },
+    stopCycle,
+    playCycle(finish: () => void) {
+      grantWish();
+      if (!stage || stage.empty || next || cycle) return false;
+      dress(stage, LOOK.day);
+      cycle = { start: performance.now(), finish };
+      return true;
     },
     resetView() {
       if (!stage || stage.empty || next) return;
@@ -736,6 +767,7 @@ export function createCityScene(
     },
     /** Takes the city away and leaves an empty base with the name of the one that is on its way. */
     clear(area: Area) {
+      stopCycle();
       // The page takes the colours of the next city at once: the one that leaves has to go along.
       if (stage && stage.area.look !== area.look) wish = { area };
       grantWish();
@@ -744,6 +776,7 @@ export function createCityScene(
       stageNext(emptyModel(area.size), area, true);
     },
     show(data: Model, area: Area) {
+      stopCycle();
       grantWish();
       goal = 0;
       plan = undefined;
