@@ -12,7 +12,7 @@ Turn a place on the map into a 3D model in your browser. [Try the live demo](htt
 - Hide the controls with the Cinema button or press `C`. Drag to turn the model or pinch to zoom. Tap, click or press `Esc` to bring the controls back.
 - Adjust the area from 250 m to 1.6 km across.
 - Save a PNG image or download the 3D model as a GLB file.
-- Choose Share → Save 24h video to record ten seconds without controls or audio. Keep the tab visible. The file uses the canvas aspect ratio and saves as MP4 or WebM depending on browser support.
+- Choose Share → Save 24h video to record ten seconds without controls or audio. Keep the tab visible until export finishes. Browsers with WebCodecs save 240 frames as MP4 or WebM, preserving the canvas aspect ratio. Press Stop to cancel.
 - Share a link that opens the same place, area and style.
 
 ## Run locally

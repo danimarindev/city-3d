@@ -13,3 +13,12 @@ test("the sun makes a full turn and the lights return to noon", () => {
   assert.deepEqual(daylight(0.5).lit, LOOK.night.lit);
   assert.ok(daylight(0.3).lit > LOOK.sunset.lit);
 });
+
+test("street lights change continuously at dusk and dawn", () => {
+  for (const time of [0.25, 0.75]) {
+    const before = daylight(time - 0.00001);
+    const after = daylight(time + 0.00001);
+    assert.equal(before.street?.color, after.street?.color);
+    assert.ok(Math.abs(before.lit - after.lit) < 0.001);
+  }
+});

@@ -1,75 +1,70 @@
-const DURATION = 10_000;
-const FRAME_RATE = 30;
-/** Browsers default to a few megabits, which smears windows and streets as the camera moves. */
-const BITS_PER_SECOND = 12_000_000;
+const FPS = 24;
+export const FRAMES = FPS * 10;
 
-/** The largest frame of H.264 level 5.1, in blocks of 16 pixels: 4096 x 2304. Encoders refuse more. */
-const H264_BLOCKS = 36_864;
-
-/** From the most to the least widely playable. A plain MP4 can hold VP9, which opens in fewer places than H.264. */
-const H264 = ["video/mp4;codecs=avc1.640033", "video/mp4;codecs=avc1"];
-const FORMATS = [
-  "video/mp4",
-  "video/webm;codecs=vp9",
-  "video/webm;codecs=vp8",
-  "video/webm",
-];
-
-function formatFor({ width, height }: HTMLCanvasElement): string | undefined {
-  if (typeof MediaRecorder === "undefined") return;
-  const small = Math.ceil(width / 16) * Math.ceil(height / 16) <= H264_BLOCKS;
-  return [...(small ? H264 : []), ...FORMATS].find((format) => MediaRecorder.isTypeSupported(format));
+export function outputSize(width: number, height: number) {
+  // Even dimensions work with H.264. Keep portrait and landscape in the same pixel budget.
+  const scale = Math.min(1, 1920 / Math.max(width, height), 1080 / Math.min(width, height));
+  const even = (n: number) => Math.max(2, Math.round(n * scale / 2) * 2);
+  return { width: even(width), height: even(height) };
 }
 
-/**
- * Records what the canvas shows for ten seconds, without sound. The canvas has to keep painting
- * and keep its size: a new size halfway breaks the file, so it rejects.
- * The type of the file is `video/mp4` or `video/webm`, whichever the browser can write.
- * Rejects with the reason of `signal` when it aborts, and lets go of the canvas in every case.
- */
-export async function recordVideo(canvas: HTMLCanvasElement, signal: AbortSignal): Promise<Blob> {
-  signal.throwIfAborted();
-  const mimeType = typeof canvas.captureStream === "function" ? formatFor(canvas) : undefined;
-  if (!mimeType) throw new Error("This browser cannot record video");
+function credits(ctx: CanvasRenderingContext2D, credit: string) {
+  const { width, height } = ctx.canvas;
+  const size = Math.max(10, Math.round(Math.min(width, height) / 42));
+  ctx.font = size + "px sans-serif";
+  ctx.textAlign = "center";
+  const lines = [""];
+  for (const word of credit.split(" ")) {
+    const line = (lines.at(-1) + " " + word).trim();
+    if (ctx.measureText(line).width > width * 0.94) lines.push(word);
+    else lines[lines.length - 1] = line;
+  }
+  const band = size * (lines.length * 1.3 + 0.7);
+  ctx.fillStyle = "#0f1626cc";
+  ctx.fillRect(0, height - band, width, band);
+  ctx.fillStyle = "#fff";
+  lines.forEach((line, i) => ctx.fillText(line, width / 2, height - band + size * (1.3 * i + 1.25)));
+}
 
+/** Encode every frame on a fixed timeline, however long the graphics card takes to draw it. */
+export async function recordVideo(
+  canvas: HTMLCanvasElement, signal: AbortSignal,
+  render: (progress: number, seconds: number) => string, report: (percent: number) => void,
+): Promise<Blob> {
+  signal.throwIfAborted();
+  if (typeof VideoEncoder === "undefined") throw new Error("This browser cannot record video");
+  const { BufferTarget, CanvasSource, Mp4OutputFormat, Output, WebMOutputFormat, canEncodeVideo } = await import("mediabunny");
+  signal.throwIfAborted();
   const { width, height } = canvas;
-  const stream = canvas.captureStream(FRAME_RATE);
-  let recorder: MediaRecorder | undefined, timer: ReturnType<typeof setTimeout> | undefined;
-  let abort: (() => void) | undefined, resized: MutationObserver | undefined;
+  const size = outputSize(width, height);
+  const codec = await canEncodeVideo("avc", size) ? "avc" : await canEncodeVideo("vp9", size) ? "vp9" : null;
+  if (!codec) throw new Error("This browser cannot record video");
+  const copy = document.createElement("canvas");
+  Object.assign(copy, size);
+  const ctx = copy.getContext("2d", { alpha: false })!;
+  const target = new BufferTarget();
+  const format = codec === "avc" ? new Mp4OutputFormat() : new WebMOutputFormat();
+  const output = new Output({ target, format });
+  const source = new CanvasSource(copy, { codec, bitrate: 8_000_000 });
+  output.addVideoTrack(source, { frameRate: FPS });
   try {
-    const active = (recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: BITS_PER_SECOND }));
-    return await new Promise<Blob>((resolve, reject) => {
-      const parts: Blob[] = [];
-      let complete = false;
-      abort = () => reject(signal.reason);
-      signal.addEventListener("abort", abort, { once: true });
-      resized = new MutationObserver(() => {
-        if (canvas.width !== width || canvas.height !== height) reject(new Error("The canvas changed size during the recording"));
-      });
-      resized.observe(canvas, { attributeFilter: ["width", "height"] });
-      active.ondataavailable = ({ data }) => {
-        if (data.size) parts.push(data);
-      };
-      active.onerror = (event) => reject((event as ErrorEvent).error ?? new Error("The browser could not record the video"));
-      active.onstop = () => {
-        // The browser also stops by itself, when the canvas gives no more frames. That video is cut short.
-        if (!complete || !parts.length) return reject(new Error("The browser could not record the video"));
-        resolve(new Blob(parts, { type: (active.mimeType || mimeType).split(";")[0] }));
-      };
-      active.start();
-      timer = setTimeout(() => {
-        complete = true;
-        if (active.state !== "inactive") active.stop();
-      }, DURATION);
-    });
-  } finally {
-    clearTimeout(timer);
-    resized?.disconnect();
-    if (abort) signal.removeEventListener("abort", abort);
-    if (recorder) {
-      recorder.ondataavailable = recorder.onerror = recorder.onstop = null;
-      if (recorder.state !== "inactive") recorder.stop();
+    await output.start();
+    for (let frame = 0; frame < FRAMES; frame++) {
+      signal.throwIfAborted();
+      await new Promise(requestAnimationFrame);
+      signal.throwIfAborted();
+      if (canvas.width !== width || canvas.height !== height) throw new Error("The canvas changed size during the recording");
+      const credit = render(frame / (FRAMES - 1), frame ? 1 / FPS : 0);
+      // The WebGL drawing buffer is valid only until we yield.
+      ctx.drawImage(canvas, 0, 0, copy.width, copy.height);
+      credits(ctx, credit);
+      await source.add(frame / FPS, 1 / FPS);
+      report(Math.floor((frame + 1) * 100 / FRAMES));
     }
-    for (const track of stream.getTracks()) track.stop();
+    await output.finalize();
+    signal.throwIfAborted();
+    return new Blob([target.buffer!], { type: codec === "avc" ? "video/mp4" : "video/webm" });
+  } finally {
+    if (output.state === "started") await output.cancel();
   }
 }
