@@ -6,8 +6,8 @@ City 3D knows 224070 landmarks, including squares, parks, markets, bridges and s
 
 | Shape | Landmarks |
 | --- | --- |
-| [Modelled by us](#modelled-by-us) | 58 |
-| [Built from map data](#built-from-map-data) | 772 |
+| [Modelled by us](#modelled-by-us) | 59 |
+| [Built from map data](#built-from-map-data) | 771 |
 | [Search only](#search-only) | 221 |
 | [Found in 137 map extracts](#found-in-map-extracts) | 48717 models and 174302 other places |
 
@@ -73,6 +73,7 @@ Some of the most famous landmarks. The code in [`tools/landmarks/models`](tools/
 | Taj Mahal | Taj Mahal | Agra | `taj-mahal` |
 | The Great Sphinx | Gran Esfinge | Guiza | `the-great-sphinx` |
 | The Motherland Calls | La Madre Patria llama | Volgogrado | `the-motherland-calls` |
+| Tokyo Tower | Torre de Tokio | Tokio | `tokyo-tower` |
 | Topkapı Palace | Palacio de Topkapi | Estambul | `topkap-palace` |
 | Tower Bridge | Puente de la Torre | Londres | `tower-bridge` |
 | Washington Monument | Monumento a Washington | Washington D. C. | `washington-monument` |
@@ -784,7 +785,6 @@ Prebuilt from the building outlines and parts in OpenStreetMap, some of them obt
 | Tōdai-ji Temple | Todai-ji | Nara | `todai-ji-temple` |
 | Tokyo Imperial Palace | Palacio Imperial | Tokio | `tokyo-imperial-palace` |
 | Tokyo Skytree | Tokyo Skytree | Tokio | `tokyo-skytree` |
-| Tokyo Tower | Torre de Tokio | Tokio | `tokyo-tower` |
 | Toledo Cathedral | Catedral de Toledo | Toledo | `toledo-cathedral` |
 | Tomb of Askia | Tumba de Askia | Gao | `tomb-of-askia` |
 | Tomb of Cyrus the Great | Tumba de Ciro | Pasargada | `tomb-of-cyrus-the-great` |
