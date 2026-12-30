@@ -625,7 +625,7 @@ export function createCityScene(
   };
 
   /** Paints the look that was asked for, under a copy of the last frame that fades away. */
-  let cycle: { start: number; finish: (completed: boolean) => void } | undefined;
+  let cycle: { start: number; recording: boolean; finish: (completed: boolean) => void } | undefined;
   const stopCycle = (completed = false) => {
     if (!cycle || !stage) return;
     cycle.finish(completed);
@@ -699,9 +699,9 @@ export function createCityScene(
     advanceGlide(seconds);
     if (cycle) {
       const progress = (now - cycle.start) / 10000;
-      if (progress >= 1) stopCycle(true);
+      if (progress >= 1 && !cycle.recording) stopCycle(true);
       else {
-        const look = daylight(Math.max(0, progress));
+        const look = daylight(Math.max(0, Math.min(1, progress)));
         light(look, stage.city.size, quarter(stage.city));
         const page = canvas.closest<HTMLElement>(".maker");
         page?.style.setProperty("--cycle-sky", look.sky);
@@ -730,7 +730,7 @@ export function createCityScene(
       pace = paced = 0;
       return;
     }
-    if (!plan && !busy) keepPace(elapsed);
+    if (!cycle?.recording && !plan && !busy) keepPace(elapsed);
     draw();
   };
   let paused = false;
@@ -749,11 +749,11 @@ export function createCityScene(
       onVisibility();
     },
     stopCycle,
-    playCycle(finish: (completed: boolean) => void) {
+    playCycle(finish: (completed: boolean) => void, recording = false) {
       grantWish();
       if (!stage || stage.empty || next || cycle) return false;
       dress(stage, LOOK.day);
-      cycle = { start: performance.now(), finish };
+      cycle = { start: performance.now(), finish, recording };
       return true;
     },
     resetView() {

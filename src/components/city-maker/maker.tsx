@@ -354,8 +354,9 @@ export function CityMaker({ initial, base }: { initial: Area; base: DrawnBase })
       signal.throwIfAborted();
       signal.addEventListener("abort", cancel, { once: true });
       document.addEventListener("visibilitychange", cancel);
+      source.addEventListener("webglcontextlost", cancel);
       try {
-        if (!view.playCycle((completed) => { if (!completed) cancel(); })) return "Wait for the model to finish loading.";
+        if (!view.playCycle(cancel, true)) return "Wait for the model to finish loading.";
         setPlaying(true);
         const file = await recordVideo(source, controller.signal);
         const name = fileName(about) + (file.type === "video/mp4" ? ".mp4" : ".webm");
@@ -364,6 +365,7 @@ export function CityMaker({ initial, base }: { initial: Area; base: DrawnBase })
       } finally {
         signal.removeEventListener("abort", cancel);
         document.removeEventListener("visibilitychange", cancel);
+        source.removeEventListener("webglcontextlost", cancel);
         if (scene.current === view) view.stopCycle();
         setPlaying(false);
       }
