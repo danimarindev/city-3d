@@ -441,7 +441,7 @@ export function createCityScene(
     shared.uLit.value = look.lit;
     shared.uFlood.value = look.monuments.flood;
     snow.points.visible = !!look.snow;
-    cars.light(look.lit > 0, look.trace);
+    cars.light(look.lit > 0, look.trace, look.glow);
     // The animation loop already moves the cars. Boat colours stay in the Day palette.
     if ((!movingSun || still) && cars.moving()) cars.draw(clock, carsOut());
     if (!movingSun) boats.paint(propTint(look));

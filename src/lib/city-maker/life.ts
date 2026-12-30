@@ -137,7 +137,57 @@ function carParts() {
 
 const PAINTS = [0xf4f1ea, 0xf4f1ea, 0xc9ced6, 0x3a4150, 0xb93a2e, 0x2f5f8c, 0xe0a030].map((c) => new T.Color(c));
 
-/** Cars in four draw calls, for up to `most` at once. They follow a timetable: see streets.ts. */
+/** Two fading ribbons along the last two seconds of each car's route. */
+function tailLights(most: number) {
+  const segments = 8, rows = segments + 1;
+  const geometry = new T.BufferGeometry();
+  const positions = new T.BufferAttribute(new Float32Array(most * rows * 4 * 3), 3);
+  positions.setUsage(T.DynamicDrawUsage);
+  const colors = [], indices = [];
+  for (let car = 0; car < most; car++) {
+    for (let i = 0; i < rows; i++) {
+      for (let j = 0; j < 4; j++) colors.push(1, 0.045, 0.01, (1 - i / segments) ** 2);
+      if (i === segments) continue;
+      for (const k of [0, 2]) {
+        const a = (car * rows + i) * 4 + k;
+        indices.push(a, a + 1, a + 4, a + 4, a + 1, a + 5);
+      }
+    }
+  }
+  geometry.setIndex(indices);
+  geometry.setAttribute("position", positions);
+  geometry.setAttribute("color", new T.Float32BufferAttribute(colors, 4));
+  geometry.setDrawRange(0, 0);
+  const material = new T.MeshBasicMaterial({
+    transparent: true, depthWrite: false, vertexColors: true, side: T.DoubleSide,
+    blending: T.AdditiveBlending, toneMapped: false,
+  });
+  material.forceSinglePass = true;
+  const mesh = new T.Mesh(geometry, material);
+  mesh.frustumCulled = false;
+  mesh.visible = false;
+  return {
+    mesh,
+    write(index: number, trip: Trip, at: number, scale: number, lift: (p: [number, number]) => number) {
+      let vertex = index * rows * 4;
+      for (let i = 0; i < rows; i++) {
+        const t = Math.max(0, at - i);
+        const { x, z, dx, dz } = pose(trip, t);
+        const s = Math.min(scale, CAR.scale * t / 4);
+        const y = lift([x, z]) + 0.7 * s;
+        for (const offset of [-0.95, -0.29, 0.29, 0.95]) {
+          positions.setXYZ(vertex++, x + (offset * dz - 2.2 * dx) * s, y, z - (offset * dx + 2.2 * dz) * s);
+        }
+      }
+    },
+    finish(count: number) {
+      geometry.setDrawRange(0, count * segments * 12);
+      positions.needsUpdate = true;
+    },
+  };
+}
+
+/** Cars in four draw calls plus one for night trails, for up to `most` at once. They follow a timetable: see streets.ts. */
 export function carFleet(most: number) {
   const parts = carParts();
   const flat = { vertexColors: true, transparent: true, depthWrite: false, toneMapped: false } as const;
@@ -158,7 +208,8 @@ export function carFleet(most: number) {
   paint.setColorAt(0, PAINTS[0]);
   const meshes = [paint, trim, shade, lamps];
   const group = new T.Group();
-  group.add(...meshes);
+  const trails = tailLights(most);
+  group.add(...meshes, trails.mesh);
 
   let trips: Trip[] = [], plain = false;
   /** Height of the bridge under a car, if any. */
@@ -170,11 +221,14 @@ export function carFleet(most: number) {
     follow(next: Trip[], decks: typeof lift = () => 0) {
       lift = decks;
       trips = next.slice(0, most);
+      trails.finish(0);
       if (!trips.length) for (const cars of meshes) cars.count = 0;
     },
     moving: () => trips.length > 0,
     /** Whether their lamps are on, and whether they are but ink on a drawing. */
-    light(on: boolean, ink = false) {
+    light(on: boolean, ink = false, glow = 0) {
+      trails.mesh.visible = glow > 0;
+      trails.mesh.material.opacity = glow * 2;
       lamps.visible = on;
       plain = ink;
     },
@@ -188,6 +242,7 @@ export function carFleet(most: number) {
         const { x, z, dx, dz } = pose(trip, at);
         // They grow out of the border of the model, and shrink into it.
         size.setScalar(CAR.scale * grown * Math.min(1, at / 4, left / 4));
+        if (trails.mesh.visible) trails.write(count, trip, at, size.x, lift);
         matrix.compose(place.set(x, lift([x, z]), z), turn.setFromAxisAngle(up, Math.atan2(dx, dz)), size);
         for (const cars of meshes) cars.setMatrixAt(count, matrix);
         paint.setColorAt(count, PAINTS[plain ? 0 : trip.color % PAINTS.length]);
@@ -197,9 +252,12 @@ export function carFleet(most: number) {
         cars.count = count;
         cars.instanceMatrix.needsUpdate = true;
       }
+      if (trails.mesh.visible) trails.finish(count);
       paint.instanceColor!.needsUpdate = true;
     },
     dispose() {
+      trails.mesh.geometry.dispose();
+      trails.mesh.material.dispose();
       for (const cars of meshes) {
         cars.geometry.dispose();
         (cars.material as T.Material).dispose();

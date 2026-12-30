@@ -7,6 +7,7 @@ Turn a place on the map into a 3D model in your browser. [Try the live demo](htt
 - Search for any city or landmark on Earth, or pick a spot on the map.
 - Explore real terrain with level water, hillside buildings and a solid cutaway base.
 - Switch between Snow, Day, Sunset, Night and Blueprint.
+- In Night, red light trails follow moving cars around corners.
 - Press Play (24h) to see a full day in ten seconds. Stop at any time to restore your style. The light is illustrative.
 - Hide the controls with the Cinema button or press `C`. Drag to turn the model or pinch to zoom. Tap, click or press `Esc` to bring the controls back.
 - Adjust the area from 250 m to 1.6 km across.
