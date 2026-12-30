@@ -625,10 +625,10 @@ export function createCityScene(
   };
 
   /** Paints the look that was asked for, under a copy of the last frame that fades away. */
-  let cycle: { start: number; finish: () => void } | undefined;
-  const stopCycle = () => {
+  let cycle: { start: number; finish: (completed: boolean) => void } | undefined;
+  const stopCycle = (completed = false) => {
     if (!cycle || !stage) return;
-    cycle.finish();
+    cycle.finish(completed);
     cycle = undefined;
     dress(stage);
     light(LOOK[stage.area.look], stage.city.size, quarter(stage.city));
@@ -699,7 +699,7 @@ export function createCityScene(
     advanceGlide(seconds);
     if (cycle) {
       const progress = (now - cycle.start) / 10000;
-      if (progress >= 1) stopCycle();
+      if (progress >= 1) stopCycle(true);
       else {
         const look = daylight(Math.max(0, progress));
         light(look, stage.city.size, quarter(stage.city));
@@ -749,7 +749,7 @@ export function createCityScene(
       onVisibility();
     },
     stopCycle,
-    playCycle(finish: () => void) {
+    playCycle(finish: (completed: boolean) => void) {
       grantWish();
       if (!stage || stage.empty || next || cycle) return false;
       dress(stage, LOOK.day);

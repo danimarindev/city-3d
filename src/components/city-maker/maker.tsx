@@ -2,7 +2,7 @@
 
 import { AnalyticsChoice } from "@/components/analytics";
 import { GTM_ID, trackCity } from "@/lib/track";
-import { Play, Square, Box, Check, ChevronUp, DraftingCompass, ImageDown, Info, Link2, Map as MapIcon, MapPin, Moon, RotateCcw, Scan, Share2, Snowflake, Sun, Sunset, X } from "lucide-react";
+import { Video, Play, Square, Box, Check, ChevronUp, DraftingCompass, ImageDown, Info, Link2, Map as MapIcon, MapPin, Moon, RotateCcw, Scan, Share2, Snowflake, Sun, Sunset, X } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { preconnect, preload } from "react-dom";
@@ -97,7 +97,7 @@ export function CityMaker({ initial, base }: { initial: Area; base: DrawnBase })
   const [credits, setCredits] = useState(false);
   const info = useRef<HTMLDialogElement>(null);
   const [picture, setPicture] = useState<Picture>();
-  const [busy, setBusy] = useState<"picture" | "glb" | "share">();
+  const [busy, setBusy] = useState<"picture" | "glb" | "share" | "video">();
   const [note, setNote] = useState("");
   const [copied, setCopied] = useState(false);
   const usable = status === "ready" && !lost;
@@ -276,7 +276,7 @@ export function CityMaker({ initial, base }: { initial: Area; base: DrawnBase })
     setPicture(undefined);
   };
 
-  const run = async (kind: "picture" | "glb" | "share", job: (s: CityScene, area: Area) => Promise<string>) => {
+  const run = async (kind: "picture" | "glb" | "share" | "video", job: (s: CityScene, area: Area) => Promise<string>) => {
     if (busy) return;
     // What was on screen at the press. Another city may be asked for while the export gets ready.
     const asked = request.current;
@@ -291,7 +291,7 @@ export function CityMaker({ initial, base }: { initial: Area; base: DrawnBase })
       const message = await job(scene.current, about);
       if (gone()) return;
       setNote(message);
-      trackCity(kind, about.name);
+      if (kind !== "video") trackCity(kind, about.name);
     } catch (error) {
       // Closing the phone's share sheet is not a failure, nor is going to another city.
       if (!gone() && !(error instanceof DOMException && error.name === "AbortError")) {
@@ -339,6 +339,34 @@ export function CityMaker({ initial, base }: { initial: Area; base: DrawnBase })
       if (onPhone()) return display(file, about);
       download(file, file.name);
       return `Look for ${file.name} in your downloads.`;
+    });
+  const saveVideo = () =>
+    run("video", async (view, about) => {
+      const original = request.current;
+      const { recordVideo } = await import("@/lib/city-maker/record-video");
+      const source = canvas.current, signal = request.current?.signal;
+      if (original !== request.current || !source || !signal || view !== scene.current) return "";
+      if (!source.captureStream || typeof MediaRecorder === "undefined") {
+        return "Video recording is unavailable in this browser.";
+      }
+      const controller = new AbortController();
+      const cancel = () => controller.abort();
+      signal.throwIfAborted();
+      signal.addEventListener("abort", cancel, { once: true });
+      document.addEventListener("visibilitychange", cancel);
+      try {
+        if (!view.playCycle((completed) => { if (!completed) cancel(); })) return "Wait for the model to finish loading.";
+        setPlaying(true);
+        const file = await recordVideo(source, controller.signal);
+        const name = fileName(about) + (file.type === "video/mp4" ? ".mp4" : ".webm");
+        download(file, name);
+        return "Look for " + name + " in your downloads.";
+      } finally {
+        signal.removeEventListener("abort", cancel);
+        document.removeEventListener("visibilitychange", cancel);
+        if (scene.current === view) view.stopCycle();
+        setPlaying(false);
+      }
     });
   const saveModel = () =>
     run("glb", async (s, about) => {
@@ -439,6 +467,9 @@ export function CityMaker({ initial, base }: { initial: Area; base: DrawnBase })
           </button>
           <button type="button" className="maker-button" {...button("picture")} onClick={savePicture}>
             <ImageDown size={18} aria-hidden /> <Label on={busy === "picture"} busy="Drawing…" text="Save image" />
+          </button>
+          <button type="button" className="maker-button" {...button("video")} onClick={saveVideo}>
+            <Video size={18} aria-hidden /> <Label on={busy === "video"} busy="Recording…" text="Save 24h video · 10s" />
           </button>
           {/* The 3D file is for Blender: a phone has no use for it, and its apps' browsers may lose it. */}
           <button type="button" className="maker-button with-mouse" {...button("glb")} onClick={saveModel}>
