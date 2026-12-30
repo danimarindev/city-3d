@@ -1,9 +1,14 @@
+import { existsSync, readFileSync } from "node:fs";
 import type { NextConfig } from "next";
 import { CITY_PATH } from "./src/lib/city-path";
 import { A_DAY } from "./src/lib/cache";
 import { SECURITY_HEADERS } from "./src/lib/security";
 
+// `bun run landmarks` writes it before every build, which copies it into the code. The server that runs that code does not need it.
+const edition = "build/landmarks.edition";
+
 const config: NextConfig = {
+  env: { LANDMARKS_EDITION: existsSync(edition) ? readFileSync(edition, "utf8") : "" },
   devIndicators: false,
   poweredByHeader: false,
   basePath: CITY_PATH,

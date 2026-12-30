@@ -76,13 +76,15 @@ async function tileBytes(x: number, y: number, local: ReadTile | undefined, sign
   }
 }
 
+/** Changes with the landmarks, so that no cache on the way answers with those of the last release. */
+const EDITION = process.env.LANDMARKS_EDITION ?? "";
 /** The address of the list of monuments in a square. The page asks for the first one in advance. */
-export const nearUrl = ({ lat, lon, size }: Place) => `${CITY_RESOURCES}/near?at=${lat.toFixed(5)},${lon.toFixed(5)}&size=${size}`;
+export const nearUrl = ({ lat, lon, size }: Place) => `${CITY_RESOURCES}/near?at=${lat.toFixed(5)},${lon.toFixed(5)}&size=${size}&v=${EDITION}`;
 
 const webLandmarks: LandmarkSource = {
   near: async (area, signal) => JSON.parse(new TextDecoder().decode(await fetchWithin(nearUrl(area), 3500, signal))),
   async model(id, signal) {
-    const bytes = await fetchWithin(`${CITY_RESOURCES}/landmarks/${id}.bin`, 3500, signal);
+    const bytes = await fetchWithin(`${CITY_RESOURCES}/landmarks/${id}.bin?v=${EDITION}`, 3500, signal);
     return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer());
   },
 };

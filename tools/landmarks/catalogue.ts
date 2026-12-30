@@ -1,5 +1,6 @@
 /** Makes build/landmarks.sqlite, all that the server knows about landmarks: bun run landmarks. */
-import { mkdirSync, readFileSync, renameSync, rmSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import type { Db } from "../../src/lib/city-maker/catalogue";
 import type { Row } from "../../src/lib/city-maker/landmarks";
@@ -39,6 +40,8 @@ try {
   db.close();
   // The one in use stays until this one is complete.
   renameSync(draft, out);
+  // The same landmarks always give the same edition: see next.config.ts.
+  writeFileSync("build/landmarks.edition", createHash("sha256").update(readFileSync(out)).digest("hex").slice(0, 12));
   console.log(`${listed.length + found.length} landmarks in ${out}`);
 } finally {
   rmSync(draft, { force: true });

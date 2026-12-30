@@ -1,6 +1,7 @@
 /** Checks the headers of the built app, which only a real server sends. Run it after `bun run build`. */
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
 
 const port = 3987, home = `http://127.0.0.1:${port}/city`;
@@ -46,6 +47,10 @@ try {
     assert.match(headers.get("cache-control") ?? "", /max-age=86400/, path);
     assert.equal(headers.get("x-content-type-options"), "nosniff", path);
   }
+  // A release with other landmarks has to ask for them at another address, or caches would answer with the old ones.
+  const edition = readFileSync("build/landmarks.edition", "utf8");
+  assert.match(edition, /^[0-9a-f]{12}$/);
+  assert.match(await (await fetch(home)).text(), new RegExp(`/projects/near\\?at=[^"]*v=${edition}"`));
   const near = await (await fetch(`${home}/projects/near?at=48.85826,2.29450&size=600`)).json();
   assert.equal(near[0][0], "eiffel-tower");
   const [tower] = await (await fetch(`${home}/projects/places?q=torre%20eiffel`)).json();
