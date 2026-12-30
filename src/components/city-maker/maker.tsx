@@ -2,7 +2,7 @@
 
 import { AnalyticsChoice } from "@/components/analytics";
 import { GTM_ID, trackCity } from "@/lib/track";
-import { Video, Play, Square, Box, Check, ChevronUp, DraftingCompass, ImageDown, Info, Link2, Map as MapIcon, MapPin, Moon, RotateCcw, Scan, Share2, Snowflake, Sun, Sunset, X } from "lucide-react";
+import { Printer, Video, Play, Square, Box, Check, ChevronUp, DraftingCompass, ImageDown, Info, Link2, Map as MapIcon, MapPin, Moon, RotateCcw, Scan, Share2, Snowflake, Sun, Sunset, X } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { preconnect, preload } from "react-dom";
@@ -17,6 +17,7 @@ import type { DrawnBase } from "@/lib/city-maker/view";
 import { modelFor } from "@/lib/city-maker/model";
 import type { CityScene } from "@/lib/city-maker/scene";
 import { hasTiles, nearUrl, SOURCE } from "@/lib/city-maker/source";
+import type { PrintInput } from "@/lib/city-maker/print";
 import { PictureDialog, type Picture } from "./picture";
 import { useCinema } from "./cinema";
 import { PlaceSearch } from "./search";
@@ -26,6 +27,8 @@ import { copy, download, fileName, hasShareSheet, linkTo, onPhone, postText, war
 const Picker = dynamic(() => import("./picker").then((m) => m.Picker), { ssr: false });
 
 type Status = "loading" | "ready" | "empty" | "failed" | "undrawn" | "unsupported";
+const PrintDialog = dynamic(() => import("./print-dialog"));
+
 /** Radians per press of an arrow key. */
 const TURN = 0.12;
 const distance = (size: number) => size < 1000 ? `${size} m` : `${size / 1000} km`;
@@ -96,13 +99,14 @@ export function CityMaker({ initial, base }: { initial: Area; base: DrawnBase })
   const [picking, setPicking] = useState(false);
   const [credits, setCredits] = useState(false);
   const info = useRef<HTMLDialogElement>(null);
+  const [printing, setPrinting] = useState<PrintInput>();
   const [picture, setPicture] = useState<Picture>();
   const [percent, setPercent] = useState(0);
   const [busy, setBusy] = useState<"picture" | "glb" | "share" | "video">();
   const [note, setNote] = useState("");
   const [copied, setCopied] = useState(false);
   const usable = status === "ready" && !lost;
-  const { cinema, button: cinemaButton, enter } = useCinema(canvas, usable && !picking && !picture && !credits && !busy);
+  const { cinema, button: cinemaButton, enter } = useCinema(canvas, usable && !picking && !picture && !printing && !credits && !busy);
   for (const { url } of terrainTiles(initial).tiles) preload(url, { as: "fetch", crossOrigin: "anonymous" });
   preload(nearUrl(initial), { as: "fetch", crossOrigin: "anonymous" });
   if (hasRegistry(initial)) preconnect(new URL(REGISTRY).origin, { crossOrigin: "anonymous" });
@@ -222,6 +226,7 @@ export function CityMaker({ initial, base }: { initial: Area; base: DrawnBase })
       setPicking(history.state?.dialog === "map");
       setCredits(history.state?.dialog === "credits");
       setPicture(undefined);
+      setPrinting(undefined);
       const next = parseArea(new URLSearchParams(location.search));
       if (!sameSquare(next, wanted.current)) return void build(next);
       if (next.name === NOWHERE) next.name = wanted.current.name;
@@ -238,9 +243,9 @@ export function CityMaker({ initial, base }: { initial: Area; base: DrawnBase })
   }, [build, restyle]);
 
   useEffect(() => {
-    scene.current?.pause(picking || !!picture || credits);
+    scene.current?.pause(picking || !!picture || !!printing || credits);
     if (credits) info.current?.showModal();
-  }, [live, picking, picture, credits]);
+  }, [live, picking, picture, printing, credits]);
 
   useEffect(() => {
     if (!copied) return;
@@ -275,6 +280,7 @@ export function CityMaker({ initial, base }: { initial: Area; base: DrawnBase })
     setPicking(false);
     setCredits(false);
     setPicture(undefined);
+    setPrinting(undefined);
   };
 
   const run = async (kind: "picture" | "glb" | "share" | "video", job: (s: CityScene, area: Area) => Promise<string>) => {
@@ -484,6 +490,15 @@ export function CityMaker({ initial, base }: { initial: Area; base: DrawnBase })
           <button type="button" className="maker-button" {...button("video")} onClick={saveVideo}>
             <Video size={18} aria-hidden /> <Label on={busy === "video"} busy={`Exporting ${percent}%…`} text="Save 24h video · 10s" />
           </button>
+          <button type="button" className="maker-button" aria-haspopup="dialog" disabled={!usable || !!busy} onClick={() => {
+            const input = scene.current?.printInput();
+            if (!input) return;
+            actions.current?.hidePopover();
+            setAddress(wanted.current, true, "print");
+            setPrinting(input);
+          }}>
+            <Printer size={18} aria-hidden /> 3D print · STL
+          </button>
           {/* The 3D file is for Blender: a phone has no use for it, and its apps' browsers may lose it. */}
           <button type="button" className="maker-button with-mouse" {...button("glb")} onClick={saveModel}>
             <Box size={18} aria-hidden /> <Label on={busy === "glb"} busy="Exporting…" text="Download GLB" />
@@ -581,6 +596,7 @@ export function CityMaker({ initial, base }: { initial: Area; base: DrawnBase })
         </dialog>
       )}
       {picking && <Picker area={area} onClose={closeDialog} onPick={(at) => go({ ...at, name: NOWHERE }, "map")} />}
+      {printing && <PrintDialog input={printing} area={area} onClose={closeDialog} />}
       {picture && <PictureDialog picture={picture} onClose={closeDialog} />}
     </main>
   );

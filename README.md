@@ -11,9 +11,16 @@ Turn a place on the map into a 3D model in your browser. [Try the live demo](htt
 - Press Play (24h) to see a full day in ten seconds. Stop at any time to restore your style. The light is illustrative.
 - Hide the controls with the Cinema button or press `C`. Drag to turn the model or pinch to zoom. Tap, click or press `Esc` to bring the controls back.
 - Adjust the area from 250 m to 1.6 km across.
+- Choose Share → 3D print · STL to preview and download a solid relief at 80, 120 or 160 mm wide.
 - Save a PNG image or download the 3D model as a GLB file.
 - Choose Share → Save 24h video to record ten seconds without controls or audio. Keep the tab visible until export finishes. Browsers with WebCodecs save 240 frames as MP4 or WebM, preserving the canvas aspect ratio. Press Stop to cancel.
 - Share a link that opens the same place, area and style.
+
+## Print a city
+
+Pick the square on the map, then choose the print width. The preview shows the faces of the actual STL, its dimensions and the approximate map scale. Open the file in your slicer in **millimetres**, with the flat base on the bed. Check the layer preview for thin towers and narrow gaps before printing. For more detail, select a smaller map area or a larger print.
+
+The print has a 2.4 mm base. The exporter samples the terrain, buildings, landmarks and bridge decks on a 0.25 mm grid and engraves roads and water. It fills space below overhangs, including arches and bridges, so everything joins the base. Very fine details can merge or disappear. The highest spires may be thickened. Colours, labels, trees, boats and cars are left out. Changing the light or turning the view leaves the print unchanged.
 
 ## Run locally
 
