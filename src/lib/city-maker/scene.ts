@@ -626,7 +626,7 @@ export function createCityScene(
     if (!stage || (warm && (still || grown === 0))) enter(next);
   };
 
-  let cycle: { start: number; ratio: number; finish: () => void } | undefined;
+  let cycle: { start: number; ratio: number; recording: boolean; finish: () => void } | undefined;
   const stopCycle = () => {
     if (!cycle || !stage) return;
     const saved = cycle;
@@ -700,14 +700,17 @@ export function createCityScene(
 
   const tick = (now: number) => {
     frame = requestAnimationFrame(tick);
+    if (!cycle?.recording) renderFrame(now);
+  };
+  const renderFrame = (now: number, sample?: { progress: number; seconds: number }) => {
     if (lost || !stage) return;
     const busy = grown !== goal || !!glide;
     if (plan && !busy) advancePlan();
     const elapsed = now - last;
     // Frames do not land exactly on time: a few milliseconds early is fine.
-    if (small && !busy && !held && now - touched > 1200 && elapsed < TOUCH_FRAME - 4) return;
+    if (!sample && small && !busy && !held && now - touched > 1200 && elapsed < TOUCH_FRAME - 4) return;
     last = now;
-    const seconds = Math.min(elapsed / 1000, 0.1);
+    const seconds = sample?.seconds ?? Math.min(elapsed / 1000, 0.1);
     if (grown !== goal) {
       const step = seconds / transition;
       grown = grown < goal ? Math.min(goal, grown + step / GROW_SECONDS) : Math.max(goal, grown - step / SINK_SECONDS);
@@ -716,8 +719,8 @@ export function createCityScene(
     if (next && grown === 0) enter(next);
     advanceGlide(seconds);
     if (cycle) {
-      const progress = (now - cycle.start) / 10000;
-      if (progress >= 1) stopCycle();
+      const progress = sample?.progress ?? (now - cycle.start) / 10000;
+      if (!sample && progress >= 1) stopCycle();
       else {
         const look = daylight(Math.max(0, progress));
         light(look, stage.city.size, quarter(stage.city), true);
@@ -748,7 +751,7 @@ export function createCityScene(
       pace = paced = 0;
       return;
     }
-    if (!plan && !busy) keepPace(elapsed);
+    if (!sample && !plan && !busy) keepPace(elapsed);
     draw();
   };
   let paused = false;
@@ -767,7 +770,7 @@ export function createCityScene(
       onVisibility();
     },
     stopCycle,
-    playCycle(finish: () => void) {
+    playCycle(finish: () => void, recording = false) {
       grantWish();
       if (!stage || stage.empty || next || cycle) return false;
       fading?.cancel();
@@ -776,8 +779,13 @@ export function createCityScene(
       // The baked shadow points at the original sun. Keep only the contact shadow.
       studio.uniforms.uCast.value = 0;
       light(LOOK.day, stage.city.size, quarter(stage.city));
-      cycle = { start: performance.now(), ratio, finish };
+      cycle = { start: performance.now(), ratio, finish, recording };
       return true;
+    },
+    videoFrame(progress: number, seconds: number) {
+      if (!stage || !cycle?.recording || lost || disposed) throw new DOMException("Recording stopped", "AbortError");
+      renderFrame(performance.now(), { progress, seconds });
+      return creditOf(stage.city);
     },
     resetView() {
       if (!stage || stage.empty || next) return;
