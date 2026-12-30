@@ -21,7 +21,10 @@ export function daylight(progress: number): Look {
     sheen: color(a.sheen, b.sheen),
     lit: mix(a.lit, b.lit),
     glow: mix(a.glow, b.glow),
-    street: { color: b.street!.color, power: mix(a.street?.power ?? 0, b.street!.power) },
+    street: {
+      color: color(a.street?.color ?? LOOK.sunset.street!.color, b.street!.color),
+      power: mix(a.street?.power ?? 0, b.street!.power),
+    },
     monuments: { shade: 1, flood: mix(a.monuments.flood, b.monuments.flood) },
     table: {
       pool: color(a.table.pool, b.table.pool),

@@ -381,10 +381,15 @@ export function CityMaker({ initial, base }: { initial: Area; base: DrawnBase })
     </>
   );
   const look = LOOK[painted];
+  const palette = {
+    "--sky": playing ? `var(--cycle-sky, ${LOOK.day.sky})` : look.sky,
+    "--ink": playing ? `var(--cycle-ink, ${LOOK.day.ink})` : look.ink,
+    transition: playing ? "none" : undefined,
+  } as React.CSSProperties;
   /** While a button works the others wait, but it does not look switched off. */
   const button = (kind: typeof busy) => ({ disabled: !usable || (!!busy && busy !== kind), "aria-busy": busy === kind || undefined });
   return (
-    <main className="maker" style={{ "--sky": playing ? "var(--cycle-sky)" : look.sky, "--ink": playing ? "var(--cycle-ink)" : look.ink, transition: playing ? "none" : undefined } as React.CSSProperties} data-look={painted} data-cinema={cinema || undefined}>
+    <main className="maker" style={palette} data-look={painted} data-cinema={cinema || undefined}>
       <meta name="theme-color" content={look.sky} />
       <canvas
         ref={canvas}
