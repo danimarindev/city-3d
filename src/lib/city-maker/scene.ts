@@ -441,7 +441,7 @@ export function createCityScene(
     shared.uLit.value = look.lit;
     shared.uFlood.value = look.monuments.flood;
     snow.points.visible = !!look.snow;
-    cars.light(look.lit > 0, look.trace);
+    cars.light(look.lit > 0, look.trace, look.glow);
     if (cars.moving()) cars.draw(clock, carsOut());
     boats.paint(propTint(look));
     sheet.paint(look);
