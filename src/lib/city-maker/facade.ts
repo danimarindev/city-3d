@@ -166,6 +166,7 @@ export function studioTable() {
     uPool: { value: new T.Vector3() },
     uShadowInk: { value: new T.Vector3() },
     uDark: { value: 0 },
+    uCast: { value: 1 },
     uSpan: { value: 1000 },
     /** How strong the grid of the paper is, for a drawing. */
     uGrid: { value: 0 },
@@ -182,14 +183,14 @@ export function studioTable() {
       }`,
     // In the colours of the screen, as the background, which it has to meet without a seam.
     fragmentShader: `
-      uniform sampler2D uShadow; uniform vec3 uSky, uPool, uShadowInk; uniform float uDark, uSpan, uGrow, uGrid;
+      uniform sampler2D uShadow; uniform vec3 uSky, uPool, uShadowInk; uniform float uDark, uCast, uSpan, uGrow, uGrid;
       varying vec2 vAt;
       void main() {
         float far = length(vAt) / uSpan;
         vec3 color = mix(uSky, uPool, exp(-far * far * ${float(POOL)}));
         vec2 at = vAt / (uSpan * ${float(TABLE)}) + 0.5;
         vec2 dark = texture2D(uShadow, at).rg * step(abs(at.x - 0.5), 0.5) * step(abs(at.y - 0.5), 0.5);
-        color = mix(color, uShadowInk, 1.0 - (1.0 - dark.r * uDark * uGrow) * (1.0 - dark.g * uDark * 0.8));
+        color = mix(color, uShadowInk, 1.0 - (1.0 - dark.r * uCast * uDark * uGrow) * (1.0 - dark.g * uDark * 0.8));
         // Squares of a tenth of the model, and a finer grid of a fiftieth.
         vec2 tens = vAt / uSpan * 10.0, wide = fwidth(tens);
         vec2 major = 1.0 - smoothstep(vec2(0.0), wide * 1.2, abs(fract(tens + 0.5) - 0.5));

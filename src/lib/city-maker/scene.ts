@@ -11,6 +11,7 @@ import { drivesOnLeft } from "./driving-side";
 import { grounded, rising, studioTable, uniforms, type Uniforms } from "./facade";
 import { paintGround, plantTrees } from "./ground";
 import { carFleet, sailing, snowfall } from "./life";
+import { daylight } from "./daylight";
 import { LOOK, type Look } from "./looks";
 import { geometryOf } from "./buffer-geometry";
 import { creditOf } from "./credit";
@@ -239,7 +240,7 @@ type Staged = {
 
 /** Gives a model the look of its area, with all that takes time: what follows has to run without a jerk. */
 function dress(s: Staged) {
-  const look = LOOK[s.area.look], { kit } = s;
+  const { kit } = s, look = LOOK[s.area.look];
   kit.paint(look);
   kit.draft(!!look.trace);
   s.shadow?.dispose();
@@ -411,7 +412,7 @@ export function createCityScene(
 
   /** Cars grow as they come out, and leave before the buildings do. */
   const carsOut = () => (still ? 1 : Math.min(1, driving) * T.MathUtils.clamp((grown - 0.6) / 0.4, 0, 1));
-  const light = (look: Look, size: number, turn: number) => {
+  const light = (look: Look, size: number, turn: number, movingSun = false) => {
     (scene.background as T.Color).set(look.sky);
     sun.color.set(look.sun.color);
     sun.intensity = look.sun.power;
@@ -441,8 +442,9 @@ export function createCityScene(
     shared.uFlood.value = look.monuments.flood;
     snow.points.visible = !!look.snow;
     cars.light(look.lit > 0, look.trace);
-    if (cars.moving()) cars.draw(clock, carsOut());
-    boats.paint(propTint(look));
+    // The animation loop already moves the cars. Boat colours stay in the Day palette.
+    if ((!movingSun || still) && cars.moving()) cars.draw(clock, carsOut());
+    if (!movingSun) boats.paint(propTint(look));
     sheet.paint(look);
     renderer.shadowMap.needsUpdate = true;
     dirty = true;
@@ -451,6 +453,7 @@ export function createCityScene(
   const onContextLost = (event: Event) => {
     event.preventDefault();
     lost = true;
+    stopCycle();
     cancelAnimationFrame(frame);
     onLost?.(true);
   };
@@ -623,13 +626,38 @@ export function createCityScene(
     if (!stage || (warm && (still || grown === 0))) enter(next);
   };
 
-  /** Paints the look that was asked for, under a copy of the last frame that fades away. */
+  let cycle: { start: number; ratio: number; finish: () => void } | undefined;
+  const stopCycle = () => {
+    if (!cycle || !stage) return;
+    const saved = cycle;
+    cycle = undefined;
+    saved.finish();
+    if (ratio !== saved.ratio) {
+      ratio = saved.ratio;
+      fit();
+    }
+    pace = paced = 0;
+    studio.uniforms.uCast.value = 1;
+    stage.kit.paint(LOOK[stage.area.look]);
+    stage.kit.draft(!!LOOK[stage.area.look].trace);
+    light(LOOK[stage.area.look], stage.city.size, quarter(stage.city));
+  };
+
+  /** Fade from the frame on screen, even halfway through playback. */
   const grantWish = () => {
     cancelAnimationFrame(wishing);
     if (!wish) return;
     const { area, done } = wish;
     wish = undefined;
-    const change = stage && stage.area.look !== area.look;
+    if (cycle && stage && sameSquare(stage.area, area) && stage.area.look === area.look && stage.area.name !== area.name) {
+      // A late reverse geocode only changes the lettering.
+      stage.area.name = area.name;
+      stage.kit.paint(LOOK.day);
+      dirty = true;
+      done?.();
+      return;
+    }
+    const change = stage && (cycle || stage.area.look !== area.look);
     const ink = change && !still && !lost && !document.hidden ? veil.getContext("2d") : null;
     if (ink) {
       draw();
@@ -641,6 +669,7 @@ export function createCityScene(
       fading.pause();
     }
     try {
+      stopCycle();
       for (const s of [stage, next]) {
         if (!s) continue;
         // A city on its way out keeps its name.
@@ -686,6 +715,17 @@ export function createCityScene(
     }
     if (next && grown === 0) enter(next);
     advanceGlide(seconds);
+    if (cycle) {
+      const progress = (now - cycle.start) / 10000;
+      if (progress >= 1) stopCycle();
+      else {
+        const look = daylight(Math.max(0, progress));
+        light(look, stage.city.size, quarter(stage.city), true);
+        const page = canvas.closest<HTMLElement>(".maker");
+        page?.style.setProperty("--cycle-sky", look.sky);
+        page?.style.setProperty("--cycle-ink", look.ink);
+      }
+    }
     const { top, bottom, side } = roomNow();
     if (Math.abs(top - room.top) + Math.abs(bottom - room.bottom) > 0.5) {
       const part = still ? 1 : 1 - 0.0001 ** seconds;
@@ -721,9 +761,23 @@ export function createCityScene(
   return {
     /** A modal has the user's attention. Leave the last frame in the background. */
     pause(value: boolean) {
+      stopCycle();
       if (paused === value) return;
       paused = value;
       onVisibility();
+    },
+    stopCycle,
+    playCycle(finish: () => void) {
+      grantWish();
+      if (!stage || stage.empty || next || cycle) return false;
+      fading?.cancel();
+      stage.kit.paint(LOOK.day);
+      stage.kit.draft(false);
+      // The baked shadow points at the original sun. Keep only the contact shadow.
+      studio.uniforms.uCast.value = 0;
+      light(LOOK.day, stage.city.size, quarter(stage.city));
+      cycle = { start: performance.now(), ratio, finish };
+      return true;
     },
     resetView() {
       if (!stage || stage.empty || next) return;
@@ -736,6 +790,7 @@ export function createCityScene(
     },
     /** Takes the city away and leaves an empty base with the name of the one that is on its way. */
     clear(area: Area) {
+      stopCycle();
       // The page takes the colours of the next city at once: the one that leaves has to go along.
       if (stage && stage.area.look !== area.look) wish = { area };
       grantWish();
@@ -744,6 +799,7 @@ export function createCityScene(
       stageNext(emptyModel(area.size), area, true);
     },
     show(data: Model, area: Area) {
+      stopCycle();
       grantWish();
       goal = 0;
       plan = undefined;
